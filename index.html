@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Peluncur game</title>
+<meta name="claude:search" content="Peluncur game bergaya konsol untuk koleksi game buatan sendiri: tab kategori, rak sampul yang bisa digeser, tombol Main dan Favorit, dioperasikan dengan gamepad PlayStation, keyboard atau layar sentuh. Berisi Kentrung Zero, Petualang Aksara dan Metronome Cajon. Mirip menu utama konsol atau launcher emulator.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="theme-color" content="#120b2e">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* gelap netral, satu aksen hijau; gaya tiap game hidup di sampulnya sendiri */
+  --bg:#0b0c0f;--s1:#14161b;--s2:#1d2027;--line:rgba(255,255,255,.09);--tx:#eef0f3;--mut:#8d95a3;--ac:#5ef2a0;--ac-ink:#04210f;
+  --disp:'Outfit',system-ui,sans-serif;--body:'Manrope',system-ui,sans-serif;
+  --g1:#444;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--tx);font-family:var(--body);color-scheme:dark;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background:radial-gradient(120% 90% at 18% 0%,color-mix(in srgb,var(--g1) 34%,transparent),transparent 60%),var(--bg);transition:background .4s;
+  font-size:min(1.6vw,3.4vh)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:1em;padding:.9em 2em .2em}
+.tabs{display:flex;align-items:center;gap:.3em;min-width:0}
+.chip{flex:none;font:700 .8em var(--body);background:var(--s2);border:1px solid var(--line);border-radius:.5em;padding:.25em .6em;color:var(--mut)}
+.tab{font:600 1em var(--body);color:var(--mut);padding:.45em .95em;border-radius:99em;white-space:nowrap;transition:.2s}
+.tab[aria-selected=true]{background:var(--tx);color:#0b0c0f}
+.status{display:flex;align-items:center;gap:1em;font:600 .95em var(--body);color:var(--mut);flex:none}
+.status svg{width:1.35em;height:1.35em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bat{display:inline-flex;align-items:center;gap:.35em}
+.gear{display:grid;place-items:center;padding:.2em;border-radius:.5em;color:var(--mut)}
+.hero{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:.4em;padding:0 2em;max-width:64%;overflow:hidden}
+.pill{align-self:flex-start;font:700 .8em var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,transparent);border-radius:99em;padding:.3em .8em}
+.hero h2{font:700 2.3em/1.05 var(--disp);letter-spacing:-.01em;text-wrap:balance}
+.hero p{font-size:.95em;line-height:1.45;color:#c3c9d4;max-width:50ch;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{font-size:.85em;color:var(--mut)}
+.acts{display:flex;gap:.7em;align-items:center;margin-top:.2em}
+.play{display:inline-flex;align-items:center;gap:.7em;background:var(--ac);color:var(--ac-ink);font:800 1.05em var(--body);padding:.45em 1.3em .45em .5em;border-radius:99em}
+.play .g{background:var(--ac-ink);color:var(--ac);width:1.7em;height:1.7em;border-radius:50%;display:grid;place-items:center}
+.fav{display:inline-flex;align-items:center;gap:.5em;background:var(--s2);border:1px solid var(--line);font:700 .95em var(--body);padding:.5em 1em;border-radius:99em;color:var(--tx)}
+.fav svg{width:1.2em;height:1.2em;stroke:currentColor;stroke-width:2;fill:none}
+.fav[aria-pressed=true] svg{fill:#ff6b8b;stroke:#ff6b8b}
+.shelf{display:flex;gap:1.1em;overflow-x:auto;padding:1em 2em 1em;scroll-snap-type:x proximity;scrollbar-width:none;align-items:flex-end;-webkit-overflow-scrolling:touch}
+.shelf::-webkit-scrollbar{display:none}
+.card{flex:none;width:6.8em;aspect-ratio:4/5;border-radius:.9em;overflow:hidden;position:relative;scroll-snap-align:center;opacity:.6;transform:scale(.94);transition:.25s;box-shadow:0 .4em 1.2em rgba(0,0,0,.5);border:1px solid var(--line)}
+.card svg{display:block;width:100%;height:100%}
+.card.sel{opacity:1;transform:scale(1.08);outline:.18em solid var(--ac);outline-offset:.22em;border-color:transparent;box-shadow:0 .8em 2.4em color-mix(in srgb,var(--g1) 55%,transparent)}
+.card .nm{position:absolute;left:0;right:0;bottom:0;padding:1.6em .6em .5em;background:linear-gradient(transparent,rgba(0,0,0,.78));font:700 .85em/1.15 var(--body);text-align:left}
+.hints{display:flex;align-items:center;justify-content:space-between;padding:.55em 2em;border-top:1px solid var(--line);font:600 .9em var(--body);color:var(--mut)}
+.hints div{display:flex;gap:1.6em}
+.hints button{display:inline-flex;align-items:center;gap:.5em;color:var(--mut);font:inherit}
+.hints span{display:inline-flex;align-items:center;gap:.5em}
+.b{width:1.7em;height:1.7em;border-radius:50%;background:var(--s2);border:1px solid var(--line);display:inline-grid;place-items:center;font:800 .8em var(--body);color:var(--tx);font-style:normal}
+.b svg,.play .g svg{width:72%;height:72%;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.b.x{color:#7fb0ff}.b.o{color:#ff7a7a}.b.s{color:#ff9bd5}.b.t{color:#6fe7b0}
+.toast{position:absolute;left:50%;bottom:4.4em;transform:translate(-50%,1em);background:#fff;color:#0b0c0f;font:700 1em var(--body);padding:.6em 1.2em;border-radius:99em;opacity:0;pointer-events:none;transition:.25s;white-space:nowrap;z-index:5}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.empty{flex:1;display:grid;place-items:center;color:var(--mut);font-size:1.1em;padding:2em;text-align:center}
+.sheet{position:absolute;inset:0;background:rgba(5,6,8,.78);display:grid;place-items:center;z-index:6;padding:1.5em}
+.sheet[hidden]{display:none}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:1.2em;padding:1.4em;width:min(30em,100%);display:flex;flex-direction:column;gap:.9em;max-height:100%;overflow:auto}
+.panel h3{font:700 1.4em var(--disp)}
+.panel p{font-size:.9em;line-height:1.5;color:var(--mut)}
+.row{display:flex;gap:.6em;flex-wrap:wrap}
+.btn{background:var(--s2);border:1px solid var(--line);border-radius:99em;padding:.55em 1.1em;font:700 .95em var(--body)}
+.btn.main{background:var(--ac);color:var(--ac-ink);border-color:transparent}
+
+@media (orientation:portrait){
+  #app{font-size:min(4.1vw,2vh)}
+  .bar{order:2;padding:.4em 1.2em .6em}
+  .sbar{order:1;display:flex;align-items:center;justify-content:space-between;padding:.9em 1.2em .2em;font:600 .85em var(--body);color:var(--mut)}
+  .tabs{overflow-x:auto;scrollbar-width:none;flex:1}
+  .tabs::-webkit-scrollbar{display:none}
+  .bar .status{display:none}
+  .chip{display:none}
+  .hero{order:3;flex:none;align-items:center;text-align:center;max-width:none;padding:.3em 1.2em 0;gap:.5em}
+  .hero .pill{align-self:center}
+  .hero h2{font-size:1.7em}
+  .hero p{font-size:.85em;max-width:30ch}
+  .feat{order:3;display:flex;justify-content:center;padding:.3em 0 0}
+  .feat .card .nm{display:none}
+  .feat .card{width:46%;opacity:1;transform:none;outline:.15em solid var(--ac);outline-offset:.2em}
+  .shelf{order:5;flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:.7em;overflow-y:auto;overflow-x:hidden;padding:.9em 1.2em 1.2em;align-content:start;align-items:start;scroll-snap-type:none}
+  .shelf .card{width:auto;transform:none;opacity:.9}
+  .shelf .card.sel{display:none}
+  .shelf .card .nm{font-size:.62em}
+  .hints{order:6;display:none}
+  .navp{order:6;display:flex;justify-content:space-around;padding:.8em 1em;border-top:1px solid var(--line);color:var(--mut);font:700 .75em var(--body)}
+  .navp button{font:inherit;color:inherit;padding:.2em .8em}
+  .navp button[aria-pressed=true]{color:var(--ac)}
+}
+@media (orientation:landscape){
+  .sbar,.feat,.navp{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app" aria-live="polite"></div>
+<script>
+/* ============ DAFTAR GAME: tambah game baru cukup dengan satu baris di sini ============
+   id    : nama pendek unik
+   n     : judul         c: kategori (membuat tab baru otomatis)
+   d     : deskripsi     url: alamat game
+   cover : kz | pa | mc, atau kosong untuk sampul otomatis dari huruf pertama
+   g     : dua warna aksen untuk cahaya latar                                         */
+const GAMES=[
+ {id:'kz',n:'Kentrung Zero',c:'Ritme',d:'Game ritme gaya gitar. Main dengan gamepad atau layar sentuh, impor chart lagu sendiri.',url:'./kz.html',cover:'kz',g:['#7b4dff','#ff5d8f']},
+ {id:'pa',n:'Petualang Aksara',c:'Edukasi',d:'Misi membaca dan menulis untuk SD kelas 1 sampai 3, bergaya 16-bit.',url:'https://claude.ai/artifact/G6iQU8eci2m48JMDPY6MiF',cover:'pa',g:['#3ec3ff','#7be0a8']},
+ {id:'mc',n:'Metronome Cajon',c:'Alat',d:'Metronome dengan variasi ketukan untuk latihan cajon, volume klik dan cajon terpisah.',url:'https://claude.ai/artifact/Bj7L4UPYZyAKiQcwgfu6pY',cover:'mc',g:['#ffb347','#ff7a45']}
+];
+/* ====================================================================================== */
+const COVERS={
+ kz:`<svg viewBox="0 0 100 125"><defs><linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1b66"/><stop offset="1" stop-color="#0e0828"/></linearGradient></defs><rect width="100" height="125" fill="url(#k)"/>${[0,1,2,3,4].map(i=>`<rect x="${14+i*16}" y="0" width=".6" height="125" fill="#fff" opacity=".12"/>`).join('')}${[['#35d44a',14,22],['#ff4d5e',30,48],['#ffd23f',46,30],['#3d8bff',62,70],['#ff9a2e',78,40]].map(([c,x,y])=>`<circle cx="${x}" cy="${y}" r="6.2" fill="${c}"/><circle cx="${x}" cy="${y}" r="2.6" fill="#fff" opacity=".55"/>`).join('')}${[['#35d44a',14],['#ff4d5e',30],['#ffd23f',46],['#3d8bff',62],['#ff9a2e',78]].map(([c,x])=>`<circle cx="${x}" cy="100" r="7" fill="none" stroke="${c}" stroke-width="1.6"/>`).join('')}<circle cx="30" cy="100" r="7" fill="#ff4d5e"/><circle cx="62" cy="100" r="7" fill="#3d8bff"/></svg>`,
+ pa:`<svg viewBox="0 0 100 125"><defs><linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4cc9f0"/><stop offset="1" stop-color="#c6f4e4"/></linearGradient></defs><rect width="100" height="125" fill="url(#p)"/><rect x="8" y="14" width="18" height="6" fill="#fff"/><rect x="62" y="24" width="24" height="6" fill="#fff"/><path d="M0 92 L22 66 L40 84 L62 56 L100 92Z" fill="#6aa5d8"/><rect y="92" width="100" height="33" fill="#52b44a"/>${Array.from({length:10},(_,i)=>`<rect x="${i*10}" y="92" width="10" height="5" fill="#7fd96a"/>`).join('')}<rect y="104" width="100" height="21" fill="#8a5a36"/><text x="50" y="66" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="700" font-size="40" fill="#fff" stroke="#233a6a" stroke-width="3" paint-order="stroke">A</text><rect x="70" y="80" width="8" height="12" fill="#ff5d5d"/><rect x="72" y="76" width="4" height="4" fill="#ffd9b0"/></svg>`,
+ mc:`<svg viewBox="0 0 100 125"><rect width="100" height="125" fill="#1b2430"/><g fill="#5ef2a0" opacity=".9">${[0,1,2,3].map(i=>`<rect x="${16+i*20}" y="14" width="10" height="4" rx="2" opacity="${i==0?1:.35}"/>`).join('')}</g><path d="M50 52 L62 24" stroke="#eef0f3" stroke-width="2.4" stroke-linecap="round"/><circle cx="62" cy="24" r="4" fill="#ffb347"/><rect x="20" y="58" width="60" height="52" rx="5" fill="#c98b4f"/><rect x="20" y="58" width="60" height="9" rx="4" fill="#e0a566"/><circle cx="50" cy="88" r="11" fill="#2a1a10"/><circle cx="50" cy="88" r="11" fill="none" stroke="#e0a566" stroke-width="1.4"/></svg>`
+};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function coverOf(g){
+  if(g.cover&&COVERS[g.cover])return COVERS[g.cover];
+  const a=g.g||['#556','#223'];
+  return `<svg viewBox="0 0 100 125"><defs><linearGradient id="f${esc(g.id)}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a[0]}"/><stop offset="1" stop-color="${a[1]}"/></linearGradient></defs><rect width="100" height="125" fill="url(#f${esc(g.id)})"/><text x="50" y="76" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="700" font-size="54" fill="#fff" opacity=".92">${esc((g.n||'?')[0])}</text></svg>`;
+}
+const PS={x:'<svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',o:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.2"/></svg>',s:'<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>',t:'<svg viewBox="0 0 24 24"><path d="M12 5.5L19 18H5z"/></svg>'};
+const btn=k=>`<i class="b ${k}">${PS[k]}</i>`;
+const HEART='<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9.3-9A5.3 5.3 0 0 1 12 6.6 5.3 5.3 0 0 1 21.3 11C19 15.6 12 20 12 20z"/></svg>';
+const GEAR='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+
+/* penyimpanan ringan (favorit, terakhir dimainkan, tab terakhir); aman kalau storage ditolak */
+const KEY='peluncur-game-v1';
+let store={favs:[],last:{},tab:'Semua',sel:''};
+try{const r=localStorage.getItem(KEY);if(r)store=Object.assign(store,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
+const isFav=id=>store.favs.includes(id);
+
+const tabNames=()=>['Semua','Favorit',...new Set(GAMES.map(g=>g.c))];
+const listOf=()=>GAMES.filter(g=>store.tab==='Semua'||(store.tab==='Favorit'?isFav(g.id):g.c===store.tab));
+let st={i:0,sheet:false};
+(function init(){
+  if(!tabNames().includes(store.tab))store.tab='Semua';
+  const L=listOf(),k=L.findIndex(g=>g.id===store.sel);
+  if(k>=0)st.i=k;else{ // buka dengan game yang terakhir dimainkan
+    let best=-1,t=0;L.forEach((g,i)=>{if((store.last[g.id]||0)>t){t=store.last[g.id];best=i}});if(best>=0)st.i=best}
+})();
+
+const clock=()=>new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',hour12:false}).replace('.',':');
+function ago(ts){if(!ts)return 'Belum pernah dibuka';const d=Math.floor((new Date().setHours(0,0,0,0)-new Date(ts).setHours(0,0,0,0))/864e5);return d<=0?'Terakhir dimainkan hari ini':d===1?'Terakhir dimainkan kemarin':'Terakhir dimainkan '+d+' hari lalu'}
+const statusHTML=()=>`<div class="status"><span class="clk">${clock()}</span><span class="bat" id="bat"></span><button class="gear" data-sheet aria-label="Pengaturan"><svg viewBox="0 0 24 24">${GEAR.replace(/^<svg[^>]*>|<\/svg>$/g,'')}</svg></button></div>`;
+const tabsHTML=()=>tabNames().map(t=>`<button class="tab" role="tab" aria-selected="${t===store.tab}" data-tab="${esc(t)}">${esc(t)}</button>`).join('');
+const cardHTML=(g,sel)=>`<button class="card${sel?' sel':''}" data-g="${esc(g.id)}" aria-label="${esc(g.n)}">${coverOf(g)}<span class="nm">${esc(g.n)}</span></button>`;
+const actions=g=>`<div class="acts"><button class="play" data-play><span class="g">${PS.x}</span>Main</button><button class="fav" data-fav aria-pressed="${isFav(g.id)}">${HEART}Favorit</button></div>`;
+
+function render(){
+  const app=document.getElementById('app'),L=listOf();
+  if(st.i>=L.length)st.i=Math.max(0,L.length-1);
+  const g=L[st.i];
+  app.style.setProperty('--g1',g?g.g[0]:'#444');
+  app.innerHTML=`<div class="sbar"><span>Game</span>${statusHTML()}</div>
+   <div class="bar"><div class="tabs" role="tablist"><span class="chip">L1</span>${tabsHTML()}<span class="chip">R1</span></div>${statusHTML()}</div>
+   ${g?`<div class="feat">${cardHTML(g,true)}</div>
+   <div class="hero"><span class="pill">${esc(g.c)}</span><h2>${esc(g.n)}</h2><p>${esc(g.d)}</p><span class="meta">${ago(store.last[g.id])}</span>${actions(g)}</div>
+   <div class="shelf" id="shelf">${L.map((x,i)=>cardHTML(x,i===st.i)).join('')}</div>`
+   :`<div class="empty">${store.tab==='Favorit'?'Belum ada favorit. Tekan □ atau tombol Favorit pada sebuah game.':'Belum ada game di tab ini.'}</div>`}
+   <div class="hints"><div><span><i class="b" style="width:auto;padding:0 .5em;border-radius:.5em">L1</i><i class="b" style="width:auto;padding:0 .5em;border-radius:.5em">R1</i>Tab</span><button data-back>${btn('o')}Kembali</button><button data-sheet>${btn('t')}Pengaturan</button></div><div><button data-fav>${btn('s')}Favorit</button><button data-play>${btn('x')}Main</button></div></div>
+   <div class="navp"><button data-tab="Semua" aria-pressed="${store.tab==='Semua'}">Game</button><button data-tab="Favorit" aria-pressed="${store.tab==='Favorit'}">Favorit</button><button data-sheet>Pengaturan</button></div>
+   <div class="toast" id="toast"></div>
+   <div class="sheet" id="sheet" ${st.sheet?'':'hidden'}><div class="panel" role="dialog" aria-label="Pengaturan">
+     <h3>Pengaturan</h3>
+     <p>Favorit dan riwayat dimainkan tersimpan di browser ini. Menghapus data situs di Chrome akan mengosongkannya.</p>
+     <div class="row"><button class="btn main" data-full>Layar penuh</button><button class="btn" data-close>Tutup ${btn('o')}</button></div>
+     <p>Untuk membukanya seperti aplikasi: menu Chrome, lalu Tambahkan ke layar utama. Hanya berlaku bila halaman ini dibuka dari alamat situsnya, bukan dari dalam aplikasi Claude.</p>
+   </div></div>`;
+  const sh=document.getElementById('shelf'),s=sh&&sh.querySelector('.sel');
+  if(s&&matchMedia('(orientation:landscape)').matches)sh.scrollTo({left:s.offsetLeft-sh.clientWidth/2+s.offsetWidth/2,behavior:'smooth'});
+  paintBat();
+}
+let batInfo=null;
+function paintBat(){const e=document.querySelectorAll('.bat');if(!batInfo){e.forEach(x=>x.remove());return}const p=Math.round(batInfo.level*100);e.forEach(x=>x.innerHTML=`<svg viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4"/><rect x="5" y="9" width="${(p/100*9).toFixed(1)}" height="6" fill="currentColor" stroke="none"/></svg>${p}%`)}
+try{navigator.getBattery&&navigator.getBattery().then(b=>{batInfo=b;b.addEventListener('levelchange',paintBat);paintBat()}).catch(()=>{})}catch(e){}
+
+function toast(t){const e=document.getElementById('toast');if(!e)return;e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
+function play(){
+  const g=listOf()[st.i];if(!g)return;
+  store.last[g.id]=Date.now();store.sel=g.id;save();
+  toast('Membuka '+g.n+'…');
+  const a=document.createElement('a');a.href=g.url;a.rel='noopener';
+  a.target=(window.top!==window)?'_blank':'_self'; // di dalam bingkai (artifact) dibuka di luar; dari situs langsung, di halaman yang sama
+  document.body.appendChild(a);a.click();a.remove();
+}
+function move(d){const n=listOf().length;if(!n)return;st.i=Math.max(0,Math.min(n-1,st.i+d));store.sel=listOf()[st.i].id;save();render()}
+function setTab(t){store.tab=t;st.i=0;save();render()}
+function tab(d){const T=tabNames();setTab(T[(T.indexOf(store.tab)+d+T.length)%T.length])}
+function fav(){const g=listOf()[st.i];if(!g)return;const k=store.favs.indexOf(g.id);k>=0?store.favs.splice(k,1):store.favs.push(g.id);save();render();toast(k>=0?'Dihapus dari favorit':'Ditambahkan ke favorit')}
+function sheet(v){st.sheet=v;const e=document.getElementById('sheet');if(e)e.hidden=!v}
+function full(){try{const el=document.documentElement;(document.fullscreenElement?document.exitFullscreen():el.requestFullscreen()).catch(()=>toast('Layar penuh ditolak di sini. Buka dari alamat situsnya.'))}catch(e){toast('Layar penuh tidak tersedia di sini')}}
+
+document.addEventListener('click',e=>{
+  const T=e.target.closest('[data-tab]');if(T){setTab(T.dataset.tab);return}
+  const C=e.target.closest('[data-g]');if(C){const L=listOf(),i=L.findIndex(x=>x.id===C.dataset.g);if(i===st.i)play();else{st.i=i;store.sel=C.dataset.g;save();render()}return}
+  if(e.target.closest('[data-play]'))return play();
+  if(e.target.closest('[data-fav]'))return fav();
+  if(e.target.closest('[data-full]'))return full();
+  if(e.target.closest('[data-close],[data-back]'))return sheet(false);
+  if(e.target.closest('[data-sheet]'))return sheet(true);
+  if(e.target.id==='sheet')sheet(false);
+});
+document.addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('input,textarea'))return;
+  const k=e.key;
+  if(st.sheet){if(k==='Escape'||k==='Backspace')sheet(false);return}
+  if(k==='ArrowRight'){e.preventDefault();move(1)}else if(k==='ArrowLeft'){e.preventDefault();move(-1)}
+  else if(k==='ArrowDown'){e.preventDefault();move(3)}else if(k==='ArrowUp'){e.preventDefault();move(-3)}
+  else if(k==='e'||k==='E'||k===']')tab(1);else if(k==='q'||k==='Q'||k==='[')tab(-1);
+  else if(k==='Enter'&&document.activeElement===document.body)play();else if(k==='f'||k==='F')fav();
+  else if(k==='s'||k==='S')sheet(true);
+});
+/* gamepad: D-pad/stik kiri, ✕ main, □ favorit, △ pengaturan, ○ kembali, L1/R1 tab */
+let pv={};
+function poll(){
+  const pads=navigator.getGamepads?navigator.getGamepads():[];
+  for(const gp of pads){if(!gp)continue;
+    const b=i=>gp.buttons[i]&&gp.buttons[i].pressed,ax=gp.axes[0]||0,ay=gp.axes[1]||0;
+    const c={l:b(14)||ax<-.6,r:b(15)||ax>.6,u:b(12)||ay<-.6,d:b(13)||ay>.6,x:b(0),o:b(1),s:b(2),t:b(3),l1:b(4),r1:b(5)};
+    const hit=k=>c[k]&&!pv[k];
+    if(st.sheet){if(hit('o')||hit('t'))sheet(false);if(hit('x'))full()}
+    else{
+      if(hit('l'))move(-1);if(hit('r'))move(1);if(hit('d'))move(3);if(hit('u'))move(-3);
+      if(hit('x'))play();if(hit('s'))fav();if(hit('t'))sheet(true);if(hit('l1'))tab(-1);if(hit('r1'))tab(1);
+    }
+    pv=c;break}
+  requestAnimationFrame(poll);
+}
+addEventListener('resize',()=>render());
+render();poll();
+setInterval(()=>document.querySelectorAll('.clk').forEach(e=>e.textContent=clock()),20000);
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(function(){});</script>
+</body>
+</html>
