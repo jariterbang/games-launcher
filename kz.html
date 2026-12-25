@@ -1057,47 +1057,59 @@ let _sampleCache = null;
 function sampleSongs() { if (!_sampleCache) _sampleCache = SAMPLE_DEFS.map(compose).concat(NOT_DEFS.map(composeNot)); return _sampleCache; }
 
 // ---------- tembang bernot angka (1 = do) ----------
-// token: 1..7, ' = oktaf atas, , = oktaf bawah, _ = setengah ketuk, . = perpanjang 1 ketuk, 0 = diam, | = batas birama (4 ketuk)
-// prog: akor per birama (0 = do, 3 = fa, 4 = sol, 5 = la). Menambah lagu = menambah satu entri NOT_DEFS.
+// token: 1..7 atau 0 (diam); ' = oktaf atas; , = oktaf bawah; akhiran _ = setengah ketuk, + = satu setengah; . = perpanjang 1 ketuk; | = batas birama
+// [I] [IV] [V] [ii] [vi] = akor mulai titik itu. bar = ketuk per birama. Menambah lagu = menambah satu entri NOT_DEFS.
 const NOT_DEFS = [
-  { name: 'Gundul-Gundul Pacul', artist: 'Tembang Dolanan', bpm: 100, root: 60, repeat: 3,
-    not: "1 3 1 3 | 4 5 5 . | 7_ 1'_ 7_ 1'_ 7 5 | 1 3 1 3 | 4 5 5 . | 7_ 1'_ 7_ 1'_ 7 5 | 1_ 3_ 5 4_ 4_ 5_ 4_ | 3_ 1_ 4_ 3_ 1 . | 1_ 3_ 5 4_ 4_ 5_ 4_ | 3_ 1_ 4_ 3_ 1 .",
-    prog: [0, 0, 4, 0, 0, 4, 0, 0, 0, 0] }
+  { name: 'Gundul-Gundul Pacul', artist: 'Tembang Dolanan', bpm: 100, root: 60, bar: 4, repeat: 3, not:
+    "[I] 1 3 1 3 | 4 5 5 . | [V] 7_ 1'_ 7_ 1'_ 7 5 | [I] 1 3 1 3 | 4 5 5 . | [V] 7_ 1'_ 7_ 1'_ 7 5 | [I] 1_ 3_ 5 4_ 4_ 5_ 4_ | 3_ 1_ 4_ 3_ 1 . | 1_ 3_ 5 4_ 4_ 5_ 4_ | 3_ 1_ 4_ 3_ 1 ." },
+  { name: 'Ampar-Ampar Pisang', artist: 'Lagu Daerah', bpm: 98, root: 60, bar: 2, repeat: 2, not:
+    "0+ 5_ | [I] 1'_ 1'_ 7_ 1'_ | [V] 2' 5_ 5_ | 2'_ 2'_ 1'_ 2'_ | [I] 3' . | [IV] 4' 2'_ 2'_ | [I] 3' 1'_ 1'_ | [V] 2'_ 2'_ 1'_ 7_ | [I] 1' . | [IV] 4' 2'_ 2'_ | [I] 3' 1'_ 1'_ | [V] 2'_ 2'_ 1'_ 7_ | [I] 1'_ 5_ 5_ 5_ | 1'_ 1'_ 7_ 1'_ | [V] 2' 0_ 5_ | 2'_ 2'_ 1'_ 2'_ | [I] 3' 0_ 3'_ | [IV] 4'_ 4'_ 2'_ 2'_ | [I] 3'_ 3'_ 1'_ 1'_ | [V] 2'_ 2'_ 1'_ 7_ | [I] 1' 0_ 3'_ | [IV] 4'_ 4'_ 2'_ 2'_ | [I] 3'_ 3'_ 1'_ 1'_ | [V] 2'_ 2'_ 1'_ 7_ | [I] 1' 0_ 3'_ | 5'_ 5'_ 4'_ 4'_ | [V] 5'_ 2' 2'_ | 4'_ 4'_ 3'_ 2'_ | [I] 3' 0_ 3'_ | 5'_ 5'_ 4'_ 4'_ | [V] 5'_ 2' 2'_ | 4'_ 4'_ 3'_ 2'_ | [I] 1' ." },
+  { name: 'Ibu Kita Kartini', artist: 'Lagu Nasional', bpm: 100, root: 60, bar: 4, repeat: 2, not:
+    "[I] 1+ 2_ 3 4 | 5+ 3_ 1 . | [IV] 6+ 1'_ [V] 7 6 | [I] 5 . . . | [ii] 4+ 6_ [V] 5 4 | [I] 3 . [vi] 1 . | [ii] 2+ 4_ [V] 3 2 | [I] 1 . . . | [IV] 4+ 3_ [V] 4 6 | [I] 5_ 6_ 5_ 3_ [vi] 1 3 | [ii] 2 3 [V] 4 5 | [I] 3 . . . | [IV] 4+ 3_ [V] 4 6 | [I] 5_ 6_ 5_ 3_ [vi] 1 3 | [ii] 2 4 [V] 7, 2 | [I] 1 . . ." },
+  { name: 'Garuda Pancasila', artist: 'Lagu Nasional', bpm: 108, root: 65, bar: 4, repeat: 2, not:
+    "0 . 0 5,_ 5,_ | [I] 1 1 2 2 | 3 . 0 3_ 4_ | 5 1_ 2_ 3 4 | [V] 2 . 0 5,_ 5,_ | 2 2 3 3 | [IV] 4 . 0 3_ 2_ | [I] 1 5,_ 5,_ [V] 5, 6,_ 7,_ | [I] 1 . 0 1_ 1_ | [IV] 1 6,_ 1_ 4 5_ 6_ | [I] 5 . 0 1_ 1_ | [IV] 1 6,_ 1_ 4 5_ 6_ | [I] 5 . 0 5 | [IV] 6+ 5_ 4 3 | [V] 2 . 0_ 1_ 1_ 1_ | [I] 1+ 6,_ 5,_ 1_ 1_ 1_ | 1+ 2_ 3_ 0_ 1 | [IV] 1 6 [V] 5+ 7,_ | [I] 1 . 0 0" }
 ];
-function parseNot(str) {
-  const out = []; let beat = 0, last = null;
-  for (const tk of str.trim().split(/\s+/)) {
-    if (tk === '|') continue;
+const CHORDS = { I: [0, 4, 7], ii: [2, 5, 9], IV: [5, 9, 12], V: [7, 11, 14], vi: [9, 12, 16] };
+function parseNot(str, barLen) {
+  const notes = [], chords = []; let beat = 0, barStart = 0, last = null;
+  for (const tk of (str.trim() + ' |').split(/\s+/)) {
+    if (tk === '|') { if (beat - barStart !== barLen) throw new Error('birama salah di ketuk ' + barStart); barStart = beat; continue; }
+    if (tk[0] === '[') { chords.push({ beat, c: CHORDS[tk.slice(1, -1)] }); continue; }
     if (tk === '.') { if (last) last.dur += 1; beat += 1; continue; }
-    const m = tk.match(/^([0-7])([',]?)(_?)$/); if (!m) throw new Error('not salah: ' + tk);
-    const dur = m[3] ? 0.5 : 1;
+    const m = tk.match(/^([0-7])([',]?)([_+]?)$/); if (!m) throw new Error('not salah: ' + tk);
+    const dur = m[3] === '_' ? 0.5 : m[3] === '+' ? 1.5 : 1;
     last = m[1] === '0' ? null : { beat, dur, semi: MAJOR[m[1] - 1] + (m[2] === "'" ? 12 : m[2] === ',' ? -12 : 0) };
-    if (last) out.push(last);
+    if (last) notes.push(last);
     beat += dur;
   }
-  return { notes: out, beats: beat };
+  return { notes, chords, beats: beat };
 }
 function composeNot(def) {
-  const ppq = 480, spb = 60 / def.bpm, mel = parseNot(def.not), bars = Math.ceil(mel.beats / 4);
-  const T = { mel: [], bass: [], chd: [], drm: [] };
+  const ppq = 480, spb = 60 / def.bpm, mel = parseNot(def.not, def.bar), len = Math.ceil(mel.beats / 4) * 4;
+  const T = { mel: [], bass: [], chd: [], drm: [], saron: [], angk: [], suling: [], kdg: [] };
   const add = (arr, beat, dur, p, v) => arr.push({ t: beat * spb, d: Math.max(0.06, dur * spb * 0.92), p, v, tick: Math.round(beat * ppq) });
-  const deg = d => def.root + MAJOR[d % 7] + 12 * Math.floor(d / 7);
   for (let r = 0; r < def.repeat; r++) {
-    const off = (r * bars + 1) * 4;   // satu birama hitungan awal
-    mel.notes.forEach(n => add(T.mel, off + n.beat, n.dur, def.root + n.semi, 92));
-    for (let b = 0; b < bars; b++) {
-      const c = def.prog[b % def.prog.length], at = off + b * 4;
-      add(T.bass, at, 1.5, deg(c) - 24, 96); add(T.bass, at + 2, 1.5, deg(c + 4) - 24, 92);
-      [0, 2].forEach(pos => [0, 2, 4].forEach(k => add(T.chd, at + pos, 2, deg(c + k) - 12, pos ? 56 : 68)));
-      add(T.drm, at, .25, 36, 108); add(T.drm, at + 2, .25, 36, 98); add(T.drm, at + 1, .25, 38, 100); add(T.drm, at + 3, .25, 38, 104);
-      for (let x = 0; x < 4; x += .5) add(T.drm, at + x, .1, 42, x % 1 ? 56 : 80);
+    const off = 4 + r * len, penuh = r > 0;   // 4 = hitungan awal; putaran ke-2 dst paling ramai
+    mel.notes.forEach(n => { add(T.mel, off + n.beat, n.dur, def.root + n.semi, 92); if (penuh) add(T.suling, off + n.beat, n.dur, def.root + n.semi + 12, 54); });
+    for (let b = 0; b < len; b++) {
+      let c = CHORDS.I; for (const x of mel.chords) if (x.beat <= b) c = x.c;
+      const at = off + b, low = def.root + (c[0] > 6 ? -12 : 0);
+      add(T.bass, at, .8, low + (b % 2 ? c[2] : c[0]) - 24, 96);
+      c.forEach(s => add(T.chd, at + .5, .4, low + s - 12, 56));
+      add(T.saron, at, .4, low + c[b % 3], 62); add(T.saron, at + .5, .4, low + c[(b + 1) % 3] + 12, 48);
+      if (penuh) c.slice(0, 2).forEach(s => add(T.angk, at + .75, .25, low + s + 12, 50));
+      add(T.drm, at, .25, b % 2 ? 38 : 36, b % 2 ? 92 : 106);
+      add(T.drm, at, .1, 42, 70); add(T.drm, at + .5, .1, 42, 50);
+      if (b % 2) add(T.drm, at, .1, 39, penuh ? 96 : 62);   // tepuk tangan
+      add(T.kdg, at + .5, .2, b % 2 ? 45 : 41, 74); if (b % 4 === 3) add(T.kdg, at + .75, .15, 76, 90);
     }
   }
   for (let x = 0; x < 4; x++) add(T.drm, x, .1, 42, 90);
-  const mk = (id, name, notes, ch, prog, drum) => analyzeTrack({ id, name, ch, drum, prog, family: drum ? 'Drum' : GM_FAM[prog >> 3], notes });
-  const tracks = [mk(0, 'Melodi', T.mel, 0, 73, false), mk(1, 'Bass', T.bass, 1, 33, false), mk(2, 'Akor', T.chd, 2, 0, false), mk(3, 'Drum', T.drm, 9, 0, true)];
+  const mk = (id, name, notes, ch, prog, drum, cls) => { const t = analyzeTrack({ id, name, ch, drum, prog, family: drum ? 'Drum' : GM_FAM[prog >> 3], notes }); if (cls) t.cls = cls; if (id > 0) t.score *= 0.01; return t; };
+  const tracks = [mk(0, 'Melodi', T.mel, 0, 73, false), mk(1, 'Bass', T.bass, 1, 33, false), mk(2, 'Akor', T.chd, 2, 0, false), mk(3, 'Drum', T.drm, 9, 0, true),
+    mk(4, 'Saron', T.saron, 3, 11, false, 'saron'), mk(5, 'Angklung', T.angk, 4, 12, false, 'angklung'), mk(6, 'Suling', T.suling, 5, 75, false, 'suling'), mk(7, 'Kendang (perkusi)', T.kdg, 9, 0, true)];
   let dur = 0; tracks.forEach(t => t.notes.forEach(n => { dur = Math.max(dur, n.t + n.d); }));
-  return { name: def.name, artist: def.artist, bpm: def.bpm, ppq, dur, tracks, timeSig: [4, 4], builtin: true };
+  return { name: def.name, artist: def.artist, bpm: def.bpm, ppq, dur, tracks, timeSig: [def.bar, 4], builtin: true };
 }
 
 // ---------- impor lagu chart (Guitar Hero / Clone Hero): zip, notes.mid, notes.chart, audio ----------
@@ -1323,7 +1335,10 @@ const SPEC = {
   bass:    { o: [['triangle', 1, 1], ['sawtooth', 1, .25]], a: .006, perc: true, tail: .6, lp: 900 },
   strings: { o: [['sawtooth', 1, .5, -6], ['sawtooth', 1, .5, 6]], a: .07, perc: false, rel: .25, lp: 2200 },
   lead:    { o: [['square', 1, .5], ['sawtooth', 1, .3, 5]], a: .01, perc: false, rel: .1, lp: 3200 },
-  bell:    { o: [['sine', 1, 1], ['sine', 3.01, .4]], a: .002, perc: true, tail: 1.3, lp: 8000 }
+  bell:    { o: [['sine', 1, 1], ['sine', 3.01, .4]], a: .002, perc: true, tail: 1.3, lp: 8000 },
+  saron:    { o: [['sine', 1, 1], ['sine', 2.76, .5], ['triangle', 5.4, .12]], a: .002, perc: true, tail: .8, lp: 7000 },
+  angklung: { o: [['triangle', 1, .7, -9], ['triangle', 1, .7, 9], ['sine', 2, .5]], a: .004, perc: true, tail: .35, lp: 6000 },
+  suling:   { o: [['sine', 1, 1, -7], ['sine', 1, .6, 7], ['triangle', 2, .1]], a: .05, perc: false, rel: .12, lp: 4000 }
 };
 function pClass(prog) {
   if (prog < 16) return 'pluck'; if (prog < 24) return 'organ'; if (prog < 32) return 'pluck'; if (prog < 40) return 'bass';
@@ -1372,7 +1387,7 @@ const M = { list: [], idx: 0, timer: 0, base: 0, lead: 3, sp: 1, ends: [], off: 
 function musicPrepare(song, ti) {
   const list = [];
   const pt = song.tracks[ti], src = pt && pt.merged ? (pt.src || []) : [];
-  song.tracks.forEach((tr, i) => { if (tr.merged) return; const cls = pClass(tr.prog); for (const n of tr.notes) list.push({ t: n.t, d: n.d, p: n.p, v: n.v, drum: tr.drum, cls, pl: i === ti || src.includes(i) }); });
+  song.tracks.forEach((tr, i) => { if (tr.merged) return; const cls = tr.cls || pClass(tr.prog); for (const n of tr.notes) list.push({ t: n.t, d: n.d, p: n.p, v: n.v, drum: tr.drum, cls, pl: i === ti || src.includes(i) }); });
   list.sort((a, b) => a.t - b.t);
   M.list = list; M.idx = 0;
 }
@@ -1386,7 +1401,7 @@ function pump() {
     M.idx++;
     if (n.t < M.off - 0.005) continue;
     if (at < cur - 0.04) continue;
-    if (M.ends.length >= 26 && !n.pl && !(n.drum && (n.p === 36 || n.p === 38))) continue;
+    if (M.ends.length >= 40 && !n.pl && !(n.drum && (n.p === 36 || n.p === 38))) continue;
     const t = Math.max(at, cur), dest = n.pl ? bus.track : bus.music;
     let e;
     if (n.drum) e = drum(n.p, t, n.v, dest);
