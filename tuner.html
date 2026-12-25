@@ -99,7 +99,7 @@ nav svg{width:24px;height:24px;margin:0 auto 2px;fill:none;stroke:currentColor;s
   <button id="mic" class="mic off">Nyalakan mikrofon</button>
   <div class="bar" id="lvlBox" hidden><i id="lvl"></i></div>
   <p id="err" role="alert" hidden></p>
-  <div class="row"><button id="aMin" aria-label="Turunkan nada acuan">−</button><span class="mut" style="flex:2;text-align:center">Nada acuan A4 = <b id="a4"></b> Hz</span><button id="aPlus" aria-label="Naikkan nada acuan">+</button></div>
+  <div class="row"><button id="aMin" aria-label="Turunkan nada acuan">−</button><span class="mut" style="flex:2;text-align:center">Nada acuan <span style="white-space:nowrap">A4 = <b id="a4"></b> Hz</span></span><button id="aPlus" aria-label="Naikkan nada acuan">+</button><button id="aReset" aria-label="Kembalikan nada acuan ke 440 Hz">Reset</button></div>
 </div>
 </main>
 
@@ -261,13 +261,15 @@ function draw(){
 }
 const fresh=()=>{done.clear();sel=0;since=0;strings();draw()};
 const setAuto=v=>{auto=v;$('auto').classList.toggle('on',v);$('auto').setAttribute('aria-pressed',v)};
-const setA=d=>{S.a4=Math.min(450,Math.max(430,S.a4+d));$('a4').textContent=S.a4;read=null;hist=[];done.clear();save();strings();draw()};
+const showA=()=>{$('a4').textContent=S.a4;$('aReset').disabled=S.a4===440};
+const setA=d=>{S.a4=Math.min(450,Math.max(430,S.a4+d));showA();read=null;hist=[];done.clear();save();strings();draw()};
 $('preset').innerHTML=P.map((p,i)=>`<option value="${i}">${p[0]}</option>`).join('');$('preset').value=S.pre;
 $('preset').onchange=e=>{S.pre=+e.target.value;save();setAuto(true);fresh()};
 $('strings').onclick=e=>{const b=e.target.closest('button');if(!b)return;sel=+b.dataset.i;setAuto(false);strings();draw()};
 $('auto').onclick=()=>setAuto(!auto);
 $('ref').onclick=()=>{play([P[S.pre][1][sel]],0);draw()};
 $('aMin').onclick=()=>setA(-1);$('aPlus').onclick=()=>setA(1);
+$('aReset').onclick=()=>setA(440-S.a4);
 $('mic').onclick=()=>stream?micOff():micOn();
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)micOff()});
 
@@ -325,7 +327,7 @@ function go(t){
   const m=t==='tuner'||t==='los'||t==='det';if(t==='det'){votes=[];idle(stream?'Petik satu chord':'Mikrofon mati')}$('micBox').hidden=!m;if(!m&&stream)micOff();draw();scrollTo(0,0);
 }
 $('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.s==='tab'){if(stream)micOff();location.href='./tab.html'}else go(b.dataset.s)};
-$('a4').textContent=S.a4;setAuto(true);strings();chord();go(S.tab);
+showA();setAuto(true);strings();chord();go(S.tab);
 </script>
 </body>
 </html>
