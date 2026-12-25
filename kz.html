@@ -1725,34 +1725,6 @@ function starPath(cx, cy, R) {
   }
   g.closePath();
 }
-function drawEvent(e, T) {
-  let sp;
-  for (const l of e.lanes) {
-    const col = e.state === -1 ? '#6b6680' : COLORS[l];
-    const dh = e.state === 2 ? 0 : Math.max((e.t - gNow) / T, -0.1);
-    const sh = sOf(dh), yh = yOf(sh), xh = xOf(l, sh), r = GE.laneW * 0.34 * sh;
-    if (e.len > 0) {
-      const d2 = Math.min((e.t + e.len - gNow) / T, 1), st = sOf(d2), yt = yOf(st), xt = xOf(l, st);
-      const hH = GE.laneW * 0.11 * sh, hT = GE.laneW * 0.11 * st;
-      g.globalAlpha = e.state === -1 ? 0.3 : (e.state === 2 ? 0.95 : 0.6);
-      g.fillStyle = (e.state === 2 && e.star && whamOn) ? '#ffffff' : col;
-      g.beginPath(); g.moveTo(xh - hH, yh); g.lineTo(xh + hH, yh); g.lineTo(xt + hT, yt); g.lineTo(xt - hT, yt); g.closePath(); g.fill();
-      g.globalAlpha = 1;
-    }
-    g.globalAlpha = e.state === -1 ? 0.4 : 1;
-    if (e.star) {
-      starPath(xh, yh, r * 1.3); g.fillStyle = col; g.fill();
-      g.lineWidth = Math.max(1.5, 3 * sh); g.strokeStyle = '#fff'; g.stroke();
-    } else if (COSM.shapeKey !== 'c' && (sp = cosmSprite(COSM.shapeKey, col)).ok) {
-      const w = r * 2.55; g.drawImage(sp.im, xh - w / 2, yh - w / 2, w, w);
-    } else {
-      g.beginPath(); g.arc(xh, yh, r, 0, 7); g.fillStyle = col; g.fill();
-      g.lineWidth = Math.max(1.5, 3 * sh); g.strokeStyle = '#fff'; g.stroke();
-      g.beginPath(); g.arc(xh, yh, r * 0.45, 0, 7); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill();
-    }
-    g.globalAlpha = 1;
-  }
-}
 function beatList(song) {
   if (!song) return [];
   if (song._beatList) return song._beatList;
@@ -1761,84 +1733,270 @@ function beatList(song) {
   song._beatList = bl; return bl;
 }
 
-function draw() {
-  if (screen !== 'play') return;
-  geom();
-  const T = fallT();
-  g.clearRect(0, 0, W, H);
-  const s0 = 0.25, s2 = GE.sBot;
-  g.beginPath();
-  g.moveTo(GE.cx - GE.bw / 2 * s0, GE.yTop); g.lineTo(GE.cx + GE.bw / 2 * s0, GE.yTop);
-  g.lineTo(GE.cx + GE.bw / 2 * s2, H); g.lineTo(GE.cx - GE.bw / 2 * s2, H); g.closePath();
-  const hg = g.createLinearGradient(0, GE.yTop, 0, H);
-  hg.addColorStop(0, starOn ? 'rgba(14,58,96,.9)' : 'rgba(22,12,70,.88)'); hg.addColorStop(1, starOn ? 'rgba(31,90,138,.94)' : 'rgba(44,26,120,.94)');
-  g.fillStyle = hg; g.fill();
-  if (COSM.hwImg && COSM.hwReady) { g.save(); g.clip(); g.globalAlpha = 0.6; g.drawImage(COSM.hwImg, GE.cx - GE.bw / 2 * s2, GE.yTop, GE.bw * s2, H - GE.yTop); g.restore(); }
-  g.lineWidth = 3; g.strokeStyle = starOn ? '#2de2e6' : '#7a4fe0'; g.stroke();
-  g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1;
-  for (let i = 1; i < lanes; i++) {
-    const k = i - lanes / 2;
-    g.beginPath(); g.moveTo(GE.cx + k * GE.laneW * s0, GE.yTop); g.lineTo(GE.cx + k * GE.laneW * s2, H); g.stroke();
-  }
-  { const bl = beatList(Gm.song); let lo = 0, hi = bl.length;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (bl[m].t < gNow - 0.1) lo = m + 1; else hi = m; }
-    const sv = g.lineWidth;
-    for (let i = lo; i < bl.length; i++) {
-      const d = (bl[i].t - gNow) / T; if (d > 1) break;
-      const s = sOf(d), y = yOf(s), hw = GE.bw / 2 * s, bar = bl[i].b === 0;
-      g.strokeStyle = bar ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.14)';
-      g.lineWidth = bar ? Math.max(2, 4.5 * s) : 1;
-      g.beginPath(); g.moveTo(GE.cx - hw, y); g.lineTo(GE.cx + hw, y); g.stroke();
+// ---------- gambar fretboard dan not (PANGGUNG, v3.2) ----------
+// geometri (sOf, yOf, xOf, garis pukul), chart, penilaian, dan kontrol ada di bagian permainan
+const panggung = (() => {
+  // kuat goyang ekor dan suara: stik/tombol whammy; di layar sentuh, menahan = whammy (mengikuti aturan gim)
+  const wham = () => whamVal > 0.08 ? Math.min(1, whamVal) : touch.size ? 1 : 0;
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const mix = (h, t, a) => { const c = rgb(h); return 'rgb(' + c.map(v => Math.round(v + (t - v) * a)).join(',') + ')'; };
+  const rgba = (h, a) => 'rgba(' + rgb(h).join(',') + ',' + a + ')';
+  const lite = (h, a) => mix(h, 255, a), dark = (h, a) => mix(h, 0, a);
+
+  // pendar digambar sekali per warna, lalu ditempel (ringan di HP)
+  const glows = {};
+  function glow(col, x, y, rx, ry, a) {
+    let c = glows[col];
+    if (!c) {
+      c = glows[col] = document.createElement('canvas'); c.width = c.height = 96;
+      const q = c.getContext('2d'), gr = q.createRadialGradient(48, 48, 0, 48, 48, 48);
+      gr.addColorStop(0, rgba(col, 1)); gr.addColorStop(0.35, rgba(col, 0.55)); gr.addColorStop(1, rgba(col, 0));
+      q.fillStyle = gr; q.fillRect(0, 0, 96, 96);
     }
-    g.lineWidth = sv; }
-  const rb = GE.laneW * 0.4;
-  for (let i = 0; i < lanes; i++) {
-    const x = xOf(i, 1), y = GE.yHit;
-    g.beginPath(); g.arc(x, y, rb, 0, 7);
-    g.fillStyle = down[i] ? COLORS[i] : 'rgba(0,0,0,.45)'; g.fill();
-    g.lineWidth = 3; g.strokeStyle = COLORS[i]; g.stroke();
+    const ga = g.globalAlpha, op = g.globalCompositeOperation;
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = ga * a;
+    g.drawImage(c, x - rx, y - ry, rx * 2, ry * 2);
+    g.globalAlpha = ga; g.globalCompositeOperation = op;
+  }
+  const oval = (x, y, rx, ry) => { g.beginPath(); g.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2); };
+  function pill(x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x - w / 2 + r, y - h / 2);
+    g.arcTo(x + w / 2, y - h / 2, x + w / 2, y + h / 2, r);
+    g.arcTo(x + w / 2, y + h / 2, x - w / 2, y + h / 2, r);
+    g.arcTo(x - w / 2, y + h / 2, x - w / 2, y - h / 2, r);
+    g.arcTo(x - w / 2, y - h / 2, x + w / 2, y - h / 2, r);
+    g.closePath();
+  }
+
+  // not bulat timbul: alas perak, cincin warna, kubah putih
+  function puck(x, y, r, col, s, star) {
+    const ry = r * 0.5, h = r * 0.3;
+    g.fillStyle = 'rgba(0,0,0,.45)'; oval(x, y + h * 0.9, r * 1.12, ry * 1.1); g.fill();
+    glow(col, x, y, r * 1.7, r * 1.0, 0.35);
+    const side = g.createLinearGradient(x - r, 0, x + r, 0);
+    side.addColorStop(0, '#54576a'); side.addColorStop(0.3, '#e9ecf6'); side.addColorStop(0.65, '#a7abbd'); side.addColorStop(1, '#45485a');
+    g.fillStyle = side; oval(x, y + h * 0.4, r, ry); g.fill(); g.fillRect(x - r, y - h * 0.1, r * 2, h * 0.5);
+    const top = g.createLinearGradient(0, y - h - ry, 0, y - h + ry);
+    top.addColorStop(0, lite(col, 0.35)); top.addColorStop(1, dark(col, 0.25));
+    g.fillStyle = dark(col, 0.45); oval(x, y - h * 0.15, r * 0.95, ry * 0.95); g.fill();
+    g.fillStyle = top; oval(x, y - h * 0.5, r * 0.93, ry * 0.93); g.fill();
+    g.lineWidth = Math.max(0.6, 1.6 * s); g.strokeStyle = lite(col, 0.65); g.stroke();
+    const dy = y - h * 0.95;
+    g.fillStyle = dark(col, 0.55); oval(x, dy + h * 0.25, r * 0.56, ry * 0.56); g.fill();
+    const dome = g.createRadialGradient(x - r * 0.16, dy - ry * 0.3, 0, x, dy, r * 0.62);
+    dome.addColorStop(0, '#ffffff'); dome.addColorStop(0.6, '#eef0fa'); dome.addColorStop(1, '#a9aec4');
+    g.fillStyle = dome; oval(x, dy, r * 0.52, ry * 0.52); g.fill();
+    if (star) { g.save(); g.translate(x, dy); g.scale(1, 0.62); starPath(0, 0, r * 0.62); g.fillStyle = lite(col, 0.15); g.fill(); g.lineWidth = Math.max(1, 2.2 * s); g.strokeStyle = '#fff'; g.stroke(); g.restore(); }
+  }
+
+  // ekor not: berkas cahaya (halo lebar + badan + inti terang)
+  function beam(l, col, d0, d1, held, t) {
+    const n = 14;
+    const layer = (wf, style, alpha) => {
+      const L = [], R = [];
+      for (let i = 0; i <= n; i++) {
+        const d = d0 + (d1 - d0) * i / n, s = sOf(d), y = yOf(s);
+        const wob = held ? Math.sin(i * 1.3 - t / 45) * GE.laneW * 0.085 * s * wham() * Math.min(1, i / 3) : 0;
+        const x = xOf(l, s) + wob, w = GE.laneW * wf * s * (i === n ? 0.35 : 1);
+        L.push([x - w, y]); R.push([x + w, y]);
+      }
+      g.globalAlpha = alpha; g.fillStyle = style; g.beginPath();
+      L.concat(R.reverse()).forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill();
+    };
+    const a = held ? 1 : 0.8;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    layer(0.22, col, 0.2 * a); layer(0.13, col, 0.55 * a); layer(0.085, lite(col, 0.25), 0.6 * a); layer(0.028, lite(col, 0.8), 0.95 * a);
+    g.restore(); g.globalAlpha = 1;
+  }
+
+  function newEvent(e, T) {
+    const t = performance.now();
+    for (const l of e.lanes) {
+      const col = e.state === -1 ? '#6b6680' : COLORS[l], held = e.state === 2;
+      const dh = held ? 0 : Math.max((e.t - gNow) / T, -0.1);
+      const s = sOf(dh), y = yOf(s), x = xOf(l, s), r = GE.laneW * 0.4 * s;
+      if (e.len > 0) {
+        const d2 = Math.min((e.t + e.len - gNow) / T, 1);
+        if (e.state === -1) g.globalAlpha = 0.3;
+        if (d2 > dh) beam(l, (held && e.star && wham() > 0) ? '#bff8ff' : col, dh, d2, held, t);
+      }
+      if (held) continue;   // saat ditahan, kepala not menyatu dengan tombol fret
+      g.globalAlpha = e.state === -1 ? 0.4 : Math.min(1, (1 - dh) * 6);
+      puck(x, y, r, col, s, !!e.star);
+      let sp;
+      if (!e.star && COSM.shapeKey !== 'c' && (sp = cosmSprite(COSM.shapeKey, col)).ok) { const w = r * 1.5; g.drawImage(sp.im, x - w / 2, y - r * 0.29 - w * 0.36, w, w * 0.72); }
+      g.globalAlpha = 1;
+    }
+  }
+
+  // percikan: partikel dan asap saat kena
+  const parts = [], seen = new WeakSet();
+  let lastT = 0, lastSpark = 0;
+  function spawn(x, y, col, n, power) {
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.1, v = (0.6 + Math.random()) * power;
+      parts.push({ x: x + (Math.random() - 0.5) * GE.laneW * 0.4, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: 0.25 + Math.random() * 0.35, col: Math.random() < 0.35 ? '#ffffff' : col, smoke: false });
+    }
+  }
+  function smoke(x, y, col, n) {
+    for (let i = 0; i < n; i++) parts.push({ x: x + (Math.random() - 0.5) * GE.laneW * 0.5, y: y - Math.random() * 8, vx: (Math.random() - 0.5) * 30, vy: -30 - Math.random() * 50, t: 0, life: 0.35 + Math.random() * 0.25, col, smoke: true });
+    if (parts.length > 220) parts.splice(0, parts.length - 220);
+  }
+  function drawParts(dt) {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.t += dt; const k = p.t / p.life;
+      if (k >= 1) { parts.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.smoke) { const R = GE.laneW * (0.12 + k * 0.22); glow(lite6(p.col), p.x, p.y, R, R, (1 - k) * 0.45); }
+      else {
+        p.vy += 520 * dt;
+        const op = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - k;
+        g.strokeStyle = p.col; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.028, p.y - p.vy * 0.028); g.stroke();
+        g.globalAlpha = 1; g.globalCompositeOperation = op;
+      }
+    }
+  }
+  const lite6c = {};
+  const lite6 = h => h[0] !== '#' ? h : lite6c[h] || (lite6c[h] = '#' + rgb(h).map(v => Math.round(v + (255 - v) * 0.55).toString(16).padStart(2, '0')).join(''));
+
+  // tombol fret: kotak membulat; menyala dan naik saat ditekan
+  function fret(i, pn) {
+    const x = xOf(i, 1), y = GE.yHit, col = COLORS[i], on = !!down[i];
+    const w = GE.laneW * 0.76, h = Math.min(GE.laneW * 0.36, H * 0.085), r = h * 0.45;
+    if (on) glow(col, x, y, w * 0.95, h * 1.9, 0.85);
+    g.fillStyle = 'rgba(0,0,0,.55)'; pill(x, y + h * 0.22, w * 1.08, h * 1.1, r); g.fill();
+    g.fillStyle = dark(col, on ? 0.25 : 0.6); pill(x, y + (on ? 0 : h * 0.08), w, h, r); g.fill();
+    const up = on ? h * 0.18 : 0;
+    const gr = g.createLinearGradient(0, y - h / 2 - up, 0, y + h / 2 - up);
+    if (on) { gr.addColorStop(0, lite(col, 0.75)); gr.addColorStop(1, lite(col, 0.1)); }
+    else { gr.addColorStop(0, '#05060a'); gr.addColorStop(1, '#1b1e2a'); }
+    g.fillStyle = gr; pill(x, y - up, w * 0.94, h * 0.84, r * 0.85); g.fill();
+    g.lineWidth = Math.max(2, h * 0.14); g.strokeStyle = on ? lite(col, 0.45) : col; g.stroke();
+    g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,' + (on ? 0.8 : 0.22) + ')'; pill(x, y - up, w * 0.66, h * 0.46, r * 0.5); g.stroke();
     if (S.labels) {
-      g.fillStyle = down[i] ? '#0e0b16' : '#fff'; g.font = '800 ' + Math.round(rb * 0.62) + 'px system-ui,sans-serif';
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(LABELS[i], x, y + 1);
+      g.fillStyle = on ? '#0e0b16' : '#fff'; g.font = '800 ' + Math.round(h * 0.42) + 'px system-ui,sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(LABELS[i], x, y - up + 1);
     }
   }
-  const vis = [];
-  for (let k = firstIdx; k < ev.length; k++) {
-    const e = ev[k];
-    if (e.t - gNow > T) break;
-    if (e.state === 1 || e.state === 3) continue;
-    if (e.t + e.len - gNow < -0.1) continue;
-    vis.push(e);
-  }
-  for (let k = vis.length - 1; k >= 0; k--) drawEvent(vis[k], T);
-  const pn = performance.now();
-  if (S.burst) for (let i = fx.length - 1; i >= 0; i--) {
-    const F = fx[i], special = F.p && COSM.fx !== 'Percikan', p = (pn - F.t0) / (special ? (FXLIFE[COSM.fx] || 600) : 300);
-    if (p >= 1) { fx.splice(i, 1); continue; }
-    if (special) { g.save(); fxPerfect(F, p, xOf(F.l, 1), GE.yHit, rb, COLORS[F.l]); g.restore(); continue; }
-    g.globalAlpha = 1 - p; g.lineWidth = 4; g.strokeStyle = COLORS[F.l];
-    g.beginPath(); g.arc(xOf(F.l, 1), GE.yHit, rb * (1 + p * 0.9), 0, 7); g.stroke(); g.globalAlpha = 1;
-  } else fx.length = 0;
-  const age = (pn - judge.t) / 1000;
-  if (age < 0.7) {
-    g.globalAlpha = 1 - age / 0.7; g.fillStyle = judge.color;
-    g.font = '800 ' + Math.round(Math.min(34, W * 0.08)) + 'px system-ui,sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(judge.text, GE.cx, GE.yHit - rb * 2 - age * 24); g.globalAlpha = 1;
-  }
-  if (starOn) {
-    g.fillStyle = '#2de2e6'; g.font = '800 14px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText('STAR POWER x2', GE.cx, 18);
-    const gl = g.createLinearGradient(0, H * 0.5, 0, H); gl.addColorStop(0, 'rgba(45,226,230,0)'); gl.addColorStop(1, 'rgba(45,226,230,.22)');
-    g.fillStyle = gl; g.fillRect(0, H * 0.5, W, H * 0.5);
-  }
-  if (Gm.armed && !Gm.paused) {
-    const left = LEAD - (rtNow() - Gm.base);
-    if (left > 0) {
-      g.fillStyle = '#fff'; g.font = '900 ' + Math.round(Math.min(H * 0.22, 96)) + 'px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.globalAlpha = 0.9; g.fillText(String(Math.ceil(left)), GE.cx, H * 0.4); g.globalAlpha = 1;
+
+  function newDraw() {
+    if (screen !== 'play') return;
+    geom();
+    const T = fallT(), pn = performance.now(), dt = Math.min(0.05, lastT ? (pn - lastT) / 1000 : 0); lastT = pn;
+    g.clearRect(0, 0, W, H);
+    const s0 = 0.25, s2 = GE.sBot, hwT = GE.bw / 2 * s0, hwB = GE.bw / 2 * s2;
+    const board = () => { g.beginPath(); g.moveTo(GE.cx - hwT, GE.yTop); g.lineTo(GE.cx + hwT, GE.yTop); g.lineTo(GE.cx + hwB, H); g.lineTo(GE.cx - hwB, H); g.closePath(); };
+    board();
+    const bg = g.createLinearGradient(0, GE.yTop, 0, H);
+    bg.addColorStop(0, starOn ? 'rgba(8,32,48,.85)' : 'rgba(8,8,14,.82)'); bg.addColorStop(0.5, starOn ? 'rgba(10,42,60,.95)' : 'rgba(17,17,24,.95)'); bg.addColorStop(1, starOn ? 'rgba(16,58,82,.96)' : 'rgba(30,30,40,.96)');
+    g.fillStyle = bg; g.fill();
+    g.save(); g.clip();
+    if (COSM.hwImg && COSM.hwReady) { g.globalAlpha = 0.3; g.drawImage(COSM.hwImg, GE.cx - hwB, GE.yTop, hwB * 2, H - GE.yTop); g.globalAlpha = 1; }
+    // alas tombol (dek abu di garis pukul)
+    const dh = Math.min(GE.laneW * 0.62, H * 0.15);
+    const dk = g.createLinearGradient(0, GE.yHit - dh / 2, 0, H);
+    dk.addColorStop(0, '#6d7080'); dk.addColorStop(0.08, '#4a4d5c'); dk.addColorStop(0.55, '#3a3c49'); dk.addColorStop(1, '#565968');
+    g.fillStyle = dk; g.fillRect(0, GE.yHit - dh / 2, W, H);
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, GE.yHit - dh / 2, W, 2);
+    g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, GE.yHit + dh / 2, W, 3);
+    g.restore();
+    // pemisah jalur
+    for (let i = 1; i < lanes; i++) {
+      const k = i - lanes / 2;
+      g.strokeStyle = 'rgba(200,205,230,.13)'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(GE.cx + k * GE.laneW * s0, GE.yTop); g.lineTo(GE.cx + k * GE.laneW, GE.yHit - dh / 2); g.stroke();
+    }
+    // garis ketukan seperti kawat fret
+    { const bl = beatList(Gm.song); let lo = 0, hi = bl.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (bl[m].t < gNow - 0.1) lo = m + 1; else hi = m; }
+      for (let i = lo; i < bl.length; i++) {
+        const d = (bl[i].t - gNow) / T; if (d > 1) break;
+        const s = sOf(d), y = yOf(s), hw = GE.bw / 2 * s, bar = bl[i].b === 0, th = Math.max(1, (bar ? 7 : 2.5) * s);
+        if (y > GE.yHit - dh / 2) continue;
+        g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(GE.cx - hw, y + th / 2, hw * 2, th * 0.6);
+        g.fillStyle = bar ? 'rgba(214,220,240,.8)' : 'rgba(170,176,205,.28)'; g.fillRect(GE.cx - hw, y - th / 2, hw * 2, th);
+      } }
+    // rel samping bercahaya
+    const rail = starOn ? '#2de2e6' : '#38a8ff';
+    for (const side of [-1, 1]) {
+      const xt = GE.cx + side * hwT, xb = GE.cx + side * hwB, wT = 3, wB = Math.max(9, GE.laneW * 0.13);
+      glow(rail, GE.cx + side * GE.bw / 2 * 0.33, yOf(0.33), GE.laneW * 0.55, (GE.yHit - GE.yTop) * 0.42, starOn ? 0.95 : 0.6);
+      const mg = g.createLinearGradient(0, GE.yTop, 0, H);
+      mg.addColorStop(0, lite(rail, 0.6)); mg.addColorStop(0.3, rail); mg.addColorStop(0.55, '#8a8fa6'); mg.addColorStop(1, '#c9cde0');
+      g.fillStyle = mg; g.beginPath(); g.moveTo(xt, GE.yTop); g.lineTo(xt + side * wT, GE.yTop); g.lineTo(xb + side * wB, H); g.lineTo(xb, H); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(xt, GE.yTop); g.lineTo(xb, H); g.stroke();
+    }
+    // ujung jauh memudar
+    const fade = g.createLinearGradient(0, GE.yTop, 0, GE.yTop + H * 0.1);
+    fade.addColorStop(0, 'rgba(120,170,255,.28)'); fade.addColorStop(1, 'rgba(120,170,255,0)');
+    board(); g.fillStyle = fade; g.fill();
+
+    const vis = [], held = [];
+    for (let k = firstIdx; k < ev.length; k++) {
+      const e = ev[k];
+      if (e.t - gNow > T) break;
+      if (e.state === 1 || e.state === 3) continue;
+      if (e.t + e.len - gNow < -0.1) continue;
+      vis.push(e); if (e.state === 2) held.push(e);
+    }
+    for (let i = 0; i < lanes; i++) fret(i, pn);
+    for (let k = vis.length - 1; k >= 0; k--) newEvent(vis[k], T);
+
+    // nyala di tombol saat kena / saat menahan not panjang
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const F = fx[i], x = xOf(F.l, 1), col = COLORS[F.l], p = (pn - F.t0) / 300;
+      if (!seen.has(F)) { seen.add(F); if (S.burst) { spawn(x, GE.yHit - 4, lite6(col), Math.round((F.p ? 16 : 9) * F.k), 210 * F.k); smoke(x, GE.yHit, col, 4); } }
+      const special = F.p && COSM.fx !== 'Percikan', q = (pn - F.t0) / (special ? (FXLIFE[COSM.fx] || 600) : 300);
+      if (q >= 1) { fx.splice(i, 1); continue; }
+      if (!S.burst) continue;
+      if (p < 1) { glow(col, x, GE.yHit - GE.laneW * 0.12, GE.laneW * (0.4 + p * 0.25), GE.laneW * (0.55 + p * 0.35), 1 - p); glow('#ffffff', x, GE.yHit, GE.laneW * 0.28, GE.laneW * 0.14, 1 - p); }
+      if (special) { g.save(); fxPerfect(F, q, x, GE.yHit, GE.laneW * 0.4, col); g.restore(); }
+    }
+    if (held.length) {
+      const tick = S.burst && pn - lastSpark > 45; if (tick) lastSpark = pn;
+      held.forEach(e => e.lanes.forEach(l => {
+        const x = xOf(l, 1), col = COLORS[l];
+        glow(col, x, GE.yHit - 6, GE.laneW * 0.5, GE.laneW * (0.42 + Math.sin(pn / 40) * 0.06), 0.95);
+        glow('#ffffff', x, GE.yHit - 4, GE.laneW * 0.22, GE.laneW * 0.13, 0.9);
+        if (tick) { spawn(x, GE.yHit - 4, lite6(col), 2, 170); smoke(x, GE.yHit, col, 1); }
+      }));
+    }
+    drawParts(dt);
+
+    // teks penilaian, star power, hitung mundur: sama seperti tampilan sekarang
+    const age = (pn - judge.t) / 1000;
+    if (age < 0.7) {
+      g.globalAlpha = 1 - age / 0.7; g.fillStyle = judge.color; g.font = '800 ' + Math.round(Math.min(34, W * 0.08)) + 'px system-ui,sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(judge.text, GE.cx, GE.yHit - GE.laneW * 0.8 - age * 24); g.globalAlpha = 1;
+    }
+    if (starOn) { g.fillStyle = '#2de2e6'; g.font = '800 14px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText('STAR POWER x2', GE.cx, 18); }
+    if (Gm.armed && !Gm.paused) {
+      const left = LEAD - (rtNow() - Gm.base);
+      if (left > 0) { g.fillStyle = '#fff'; g.font = '900 ' + Math.round(Math.min(H * 0.22, 96)) + 'px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = 0.9; g.fillText(String(Math.ceil(left)), GE.cx, H * 0.4); g.globalAlpha = 1; }
     }
   }
-}
+  // suara bergoyang saat whammy: jalur pemain dilewatkan delay yang dimodulasi (tempo tidak bergeser)
+  function makeVib(ctx, input, output) {
+    const delay = ctx.createDelay(0.05), lfo = ctx.createOscillator(), depth = ctx.createGain();
+    delay.delayTime.value = 0.004; lfo.frequency.value = 5; depth.gain.value = 0;
+    lfo.connect(depth); depth.connect(delay.delayTime); lfo.start();
+    input.connect(delay); delay.connect(output);
+    return depth;
+  }
+  const VIB_DEPTH = 0.0019;   // detik; pada 5 Hz setara kira-kira satu semitone naik-turun
+  let vib = null, vibBus = null;
+  function bend() {
+    if (!ac || !bus) return;
+    if (vibBus !== bus) { bus.track.disconnect(); vib = makeVib(ac, bus.track, bus.music); vibBus = bus; }
+    let held = false;
+    for (let k = firstIdx; k < ev.length && ev[k].t <= gNow; k++) if (ev[k].state === 2) { held = true; break; }
+    const oneMix = Gm.song && Gm.song._dec && Gm.song._dec.length === 1;   // lagu satu file campuran: jangan digoyang
+    vib.gain.setTargetAtTime(held && !oneMix && Gm.on && !Gm.paused ? VIB_DEPTH * wham() : 0, ac.currentTime, 0.03);
+  }
+  return () => { bend(); newDraw(); };
+})();
+function draw() { panggung(); }
 
 // ---------- HUD ----------
 const cache = {};
