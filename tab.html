@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Latihan tab jariterbang</title>
+<meta name="claude:search" content="Pembaca tabulasi Guitar Pro untuk latihan gitar di HP: buka file gp3, gp4, gp5, gpx, atau gp, lalu not balok dan tab menggulir sendiri mengikuti suara. Ada kecepatan, ulang birama, metronom, aba-aba, dan pengaturan trek.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden}
+body{background:#fff;color:#111;font:15px/1.35 system-ui,sans-serif;display:flex;flex-direction:column}
+header{background:#14110f;color:#f4ece2;padding:6px 8px;display:flex;flex-wrap:wrap;gap:6px}
+header .row{display:flex;gap:6px;align-items:center;flex:1 1 340px}
+button,select{font:inherit;font-size:13px;color:#f4ece2;background:#211c18;border:1px solid #40372f;border-radius:9px;min-height:42px;padding:4px 8px;cursor:pointer;flex:1 1 auto;white-space:nowrap;touch-action:manipulation}
+select{padding:4px 2px}
+button:focus-visible,select:focus-visible{outline:3px solid #ffb454;outline-offset:1px}
+button:disabled{opacity:.45}
+button.on{background:#ffb454;border-color:#ffb454;color:#1b1208;font-weight:700}
+#play{background:#63d68a;border-color:#63d68a;color:#08240f;font-weight:700;flex:0 0 92px}
+#time{font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}
+header svg{width:18px;height:18px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#msg{background:#fdf0d2;color:#5a3a00;padding:8px 12px;font-size:14px;text-align:center}
+#msg.bad{background:#fbdcd6;color:#7a1a0c}
+#score{flex:1;overflow:auto;position:relative;background:#fff}
+#at{padding-bottom:55vh}
+.at-cursor-bar{background:#ffe600;opacity:.28}
+.at-cursor-beat{background:#3d49e0;opacity:.8;width:3px}
+.at-selection div{background:#ff9a2e;opacity:.22}
+.sheet{position:fixed;inset:0;background:#0009;z-index:1100;display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{background:#211c18;color:#f4ece2;border-radius:16px 16px 0 0;padding:16px;width:100%;max-width:560px;max-height:82vh;overflow:auto}
+.sheet h2{font-size:18px}.sheet p{color:#b3a598;font-size:13px;margin-top:4px}
+.sheet .r{display:flex;gap:6px;margin-top:8px}.sheet .r button{background:#2d2620;flex:0 0 auto}.sheet .r button.on{background:#ffb454}
+.sheet .r .big{flex:1 1 0;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.sheet .r .full{flex:1}
+.sheet h3{font-size:14px;margin-top:16px}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <button id="home" aria-label="Kembali ke tuner"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="back" aria-label="Ke awal"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5l-9 7 9 7z"/></svg></button>
+    <button id="play" disabled>Memuat</button><span id="time">0:00 / 0:00</span>
+    <button id="open">Buka</button><button id="trk">Trek</button>
+  </div>
+  <div class="row">
+    <button id="metro" aria-pressed="false">Metronom</button><button id="loop" aria-pressed="false">Ulang</button><button id="count" aria-pressed="false">Aba-aba</button>
+    <select id="speed" aria-label="Kecepatan"></select><select id="zoom" aria-label="Perbesaran"></select>
+  </div>
+</header>
+<div id="msg" role="status">Memuat pembaca tab</div>
+<div id="score"><div id="at"></div></div>
+
+<div class="sheet" id="sOpen" hidden><div role="dialog" aria-label="Buka lagu">
+  <h2>Buka lagu</h2><p>File Guitar Pro: gp3, gp4, gp5, gpx, atau gp. Lagu yang pernah dibuka tersimpan di HP ini saja.</p>
+  <div class="r"><button class="full on" id="pick">Pilih file dari HP</button></div>
+  <input type="file" id="file" hidden>
+  <div id="list"></div>
+  <div class="r"><button class="full" id="demo">Contoh arpeggio</button><button class="full" data-close>Tutup</button></div>
+</div></div>
+<div class="sheet" id="sTrk" hidden><div role="dialog" aria-label="Trek dan tampilan">
+  <h2>Trek</h2><p>Ketuk nama untuk menampilkan tabnya.</p><div id="tracks"></div>
+  <h3>Tampilan</h3><div class="r" id="view"><button class="full" data-v="ScoreTab">Not dan tab</button><button class="full" data-v="Tab">Tab saja</button></div>
+  <h3>Latihan</h3><div class="r"><button class="full" id="ramp" aria-pressed="false">Naik 5% tiap ulangan</button></div>
+  <div class="r"><button class="full" data-close>Tutup</button></div>
+</div></div>
+
+<!-- alphaTab 1.9.0, lisensi MPL-2.0; suara Sonivox; font Bravura (OFL). Lisensi ada di folder alphatab. -->
+<script src="./alphatab/alphaTab.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),A=window.alphaTab;
+const DEMO=`\\title "Contoh arpeggio"
+\\tempo 76
+.
+\\track "Gitar"
+\\staff{score tabs}
+\\tuning E4 B3 G3 D3 A2 E2
+\\instrument 25
+:8 0.5{ch "Am"} 2.3 1.2 0.1 1.2 2.3 1.2 2.3 | 3.5{ch "C"} 0.3 1.2 0.1 1.2 0.3 1.2 0.3 | 3.6{ch "G"} 0.3 0.2 3.1 0.2 0.3 0.2 0.3 | 0.6{ch "Em"} 0.3 0.2 0.1 0.2 0.3 0.2 0.3 |
+0.4{ch "Dm"} 2.3 3.2 1.1 3.2 2.3 3.2 2.3 | 0.6{ch "E"} 1.3 0.2 0.1 0.2 1.3 0.2 1.3 | 0.5{ch "Am"} 2.3 1.2 0.1 1.2 2.3 1.2 2.3 | (0.5 2.4 2.3 1.2 0.1).1{ch "Am"}`;
+const P={zoom:.9,view:'ScoreTab',count:true};
+try{Object.assign(P,JSON.parse(localStorage.getItem('nada-tab')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('nada-tab',JSON.stringify(P))}catch(e){}};
+const msg=(t,bad)=>{$('msg').textContent=t||'';$('msg').hidden=!t;$('msg').className=bad?'bad':''};
+const press=(id,v)=>{$(id).classList.toggle('on',v);$(id).setAttribute('aria-pressed',v)};
+
+// ---------- lagu tersimpan (IndexedDB, hanya di HP ini) ----------
+const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('nada-tab',1);r.onupgradeneeded=()=>r.result.createObjectStore('lagu',{keyPath:'n'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(mode,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('lagu',mode),q=f(t.objectStore('lagu'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}})};
+const songs=async()=>{try{return(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.t-a.t)}catch(e){return[]}};
+const keep=async(n,d)=>{try{await tx('readwrite',s=>s.put({n,d,t:Date.now()}));for(const x of(await songs()).slice(20))await tx('readwrite',s=>s.delete(x.n))}catch(e){}};
+
+if(!A){msg('Pembaca tab gagal dimuat. Periksa internet, lalu muat ulang.',true)}else{
+const base=new URL('./alphatab/',location.href).href;
+const api=new A.AlphaTabApi($('at'),{
+  core:{scriptFile:base+'alphaTab.min.js',fontDirectory:base+'font/'},
+  display:{scale:P.zoom,staveProfile:P.view,padding:[8,8]},
+  player:{playerMode:'EnabledSynthesizer',soundFont:base+'soundfont/sonivox.sf2',scrollElement:$('score'),scrollMode:'Continuous',scrollOffsetY:-8,enableCursor:true,enableUserInteraction:true}
+});
+let ready=false,playing=false,looping=false,first=null,lastTick=0,pending=null,lock,mute=new Set,solo=new Set;
+window.__tab=api;
+const fmt=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const btn=()=>{$('play').disabled=!ready;$('play').textContent=!ready?'Memuat':playing?'Jeda':'Putar'};
+const shown=()=>api.tracks[0];
+
+// ---------- buka file ----------
+const load=(data,name)=>{
+  if(ready)api.stop();clearLoop();mute=new Set;solo=new Set;pending=name?{name,data}:null;ready=false;btn();msg('Membuka '+(name||'contoh'));
+  try{if(name){const s=A.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(data),api.settings);
+      const str=s.tracks.filter(t=>!t.isPercussion&&t.staves.some(v=>v.isStringed)),t=str.find(t=>t.playbackInfo.program>=24&&t.playbackInfo.program<=31)||str[0]||s.tracks[0];api.renderScore(s,[t.index])}
+    else api.tex(DEMO);
+    if(name){keep(name,data);P.last=name}else delete P.last;save();return true}
+  catch(e){console.error(e);pending=null;msg('File ini tidak bisa dibaca. Pastikan formatnya Guitar Pro (gp3, gp4, gp5, gpx, gp).',true);ready=api.isReadyForPlayback;btn();return false}
+};
+const close=()=>document.querySelectorAll('.sheet').forEach(s=>s.hidden=true);
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;close();try{load(await f.arrayBuffer(),f.name)}catch(x){msg('File gagal dibuka dari HP.',true)}};
+$('pick').onclick=()=>$('file').click();$('demo').onclick=()=>{close();load()};
+const list=async()=>{const L=await songs();$('list').replaceChildren(...L.map(x=>{const r=document.createElement('div');r.className='r';const b=document.createElement('button'),d=document.createElement('button');
+  b.className='big';b.textContent=x.n;b.onclick=()=>{close();load(x.d,x.n)};d.textContent='Hapus';d.setAttribute('aria-label','Hapus '+x.n+' dari daftar');d.onclick=async()=>{await tx('readwrite',s=>s.delete(x.n));list()};r.append(b,d);return r}))};
+$('open').onclick=()=>{list();$('sOpen').hidden=false};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=close);
+document.querySelectorAll('.sheet').forEach(s=>s.onclick=e=>{if(e.target===s)close()});
+
+// ---------- pemutar ----------
+api.soundFontLoad.on(e=>{if(!ready&&e.total)msg('Memuat suara '+Math.floor(e.loaded/e.total*100)+'%')});
+api.playerReady.on(()=>{ready=true;apply();btn();msg('')});
+api.scoreLoaded.on(()=>{$('time').textContent='0:00 / 0:00';lastTick=0;$('score').scrollTop=0});
+api.error.on(e=>{console.error(e);msg('Ada bagian yang gagal ditampilkan: '+(e&&e.message||'tidak diketahui'),true)});
+api.playerStateChanged.on(async e=>{playing=e.state===1;btn();
+  if(playing){try{lock=lock||await navigator.wakeLock.request('screen')}catch(x){}}else if(lock){lock.release().catch(()=>{});lock=null}});
+let sec=-1;
+api.playerPositionChanged.on(e=>{const s=Math.floor(e.currentTime/1000)+'/'+Math.floor(e.endTime/1000);if(s!==sec){sec=s;$('time').textContent=fmt(e.currentTime)+' / '+fmt(e.endTime)}
+  const r=api.playbackRange,z=r?r.endTick:e.endTick,q=r?r.startTick:0; // dari ujung akhir kembali ke awal = satu ulangan selesai
+  if(playing&&looping&&$('ramp').classList.contains('on')&&lastTick>z-960&&e.currentTick<q+960&&e.currentTick<lastTick-200){const o=[...$('speed').options].map(x=>+x.value),n=Math.min(150,+$('speed').value+5);if(!o.includes(n))speedList(n);$('speed').value=n;apply()}
+  lastTick=e.currentTick});
+const apply=()=>{api.playbackSpeed=+$('speed').value/100;api.metronomeVolume=$('metro').classList.contains('on')?1:0;api.countInVolume=P.count?1:0;api.isLooping=looping};
+$('play').onclick=()=>api.playPause();
+$('back').onclick=()=>{const r=api.playbackRange;api.tickPosition=r?r.startTick:0;if(!r)$('score').scrollTop=0};
+$('home').onclick=()=>location.href='./tuner.html';
+$('metro').onclick=()=>{press('metro',!$('metro').classList.contains('on'));apply()};
+$('count').onclick=()=>{P.count=!P.count;press('count',P.count);save();apply()};press('count',!!P.count);
+const speedList=x=>{const a=[...new Set([25,40,50,60,70,80,90,100,110,125,150,...(x?[x]:[])])].sort((p,q)=>p-q);$('speed').innerHTML=a.map(v=>`<option value="${v}">${v}%</option>`).join('')};
+speedList();$('speed').value=100;$('speed').onchange=apply;
+
+// ---------- ulang birama ----------
+function clearLoop(){looping=false;first=null;press('loop',false);api.isLooping=false;
+  // clearPlaybackRangeHighlight() menyisakan pilihan lama di dalam alphaTab; menandai satu ketukan yang sama menghapusnya
+  const b=api.score&&shown()&&beats(shown().staves[0].bars[0])[0];if(b){api.highlightPlaybackRange(b,b);api.applyPlaybackRangeFromHighlight()}api.playbackRange=null}
+const beats=bar=>bar.voices[0].beats;
+const mark=(a,b)=>{const st=shown().staves[0],[x,y]=a<=b?[a,b]:[b,a],B=beats(st.bars[y]),M=api.score.masterBars,at=m=>api.tickCache.getMasterBarStart(m);
+  api.highlightPlaybackRange(beats(st.bars[x])[0],B[B.length-1]);
+  api.playbackRange={startTick:at(M[x]),endTick:at(M[y])+M[y].calculateDuration()-50};api.tickPosition=at(M[x])};
+$('loop').onclick=()=>{if(looping){const p=api.tickPosition;clearLoop();api.tickPosition=p;msg('');return}looping=true;press('loop',true);api.isLooping=true;first=null;msg('Ketuk birama pertama, lalu birama terakhir yang mau diulang.')};
+api.beatMouseUp.on(b=>{if(!looping||!b)return;const n=b.voice.bar.index;
+  setTimeout(()=>{if(first===null){first=n;mark(n,n);msg('Birama '+(n+1)+' diulang. Ketuk birama lain untuk memperpanjang.')}else{const[x,y]=[Math.min(first,n),Math.max(first,n)];mark(x,y);msg(x===y?'Birama '+(x+1)+' diulang.':'Birama '+(x+1)+' sampai '+(y+1)+' diulang. Ketuk lagi untuk memilih ulang.');first=null}},0)});
+
+// ---------- trek dan tampilan ----------
+const tracks=()=>{const s=api.score;if(!s)return;$('tracks').replaceChildren(...s.tracks.map(t=>{const r=document.createElement('div');r.className='r';
+  const mk=(txt,on,f,c)=>{const b=document.createElement('button');b.textContent=txt;b.className=(c||'')+(on?' on':'');b.setAttribute('aria-pressed',!!on);b.onclick=()=>{f();tracks()};return b};
+  const flip=(set,fn)=>()=>{const v=!set.has(t.index);v?set.add(t.index):set.delete(t.index);fn(v)};
+  r.append(mk(t.name||'Trek '+(t.index+1),shown()===t,()=>{clearLoop();msg('');api.renderTracks([t])},'big'),
+    mk('Bisu',mute.has(t.index),flip(mute,v=>api.changeTrackMute([t],v))),mk('Solo',solo.has(t.index),flip(solo,v=>api.changeTrackSolo([t],v))));return r}))};
+$('trk').onclick=()=>{tracks();$('sTrk').hidden=false};
+const view=()=>$('view').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===P.view));view();
+$('view').onclick=e=>{const b=e.target.closest('button');if(!b)return;P.view=b.dataset.v;save();view();api.settings.display.staveProfile=A.StaveProfile[P.view];api.updateSettings();api.render()};
+$('ramp').onclick=()=>press('ramp',!$('ramp').classList.contains('on'));
+$('zoom').innerHTML=[['Kecil',.7],['Sedang',.9],['Besar',1.2],['Jumbo',1.6]].map(([n,v])=>`<option value="${v}">${n}</option>`).join('');$('zoom').value=P.zoom;
+$('zoom').onchange=()=>{P.zoom=+$('zoom').value;save();api.settings.display.scale=P.zoom;api.updateSettings();api.render()};
+
+// ---------- mulai ----------
+(async()=>{const x=P.last&&(await songs()).find(s=>s.n===P.last);if(!x||!load(x.d,x.n))load()})();
+}
+}
+</script>
+</body>
+</html>
