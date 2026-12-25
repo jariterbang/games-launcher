@@ -61,6 +61,12 @@ header svg{width:18px;height:18px;display:block;margin:auto;fill:none;stroke:cur
 </div></div>
 <div class="sheet" id="sTrk" hidden><div role="dialog" aria-label="Trek dan tampilan">
   <h2>Trek</h2><p>Ketuk nama untuk menampilkan tabnya.</p><div id="tracks"></div>
+  <h3>Alat musik Anda</h3>
+  <div class="r" id="alat"><button class="full" data-v="0">Gitar</button><button class="full" data-v="1">Guitalele</button></div>
+  <h3>Transpose</h3>
+  <div class="r"><button class="full" id="trMin" aria-label="Turun satu semitone">−</button><button class="full" id="trZero"></button><button class="full" id="trPlus" aria-label="Naik satu semitone">+</button></div>
+  <div class="r" id="trMode"><button class="full" data-v="0">Fret tetap (kapo)</button><button class="full" data-v="1">Fret digeser</button></div>
+  <p id="trInfo" role="status"></p>
   <h3>Tampilan</h3><div class="r" id="view"><button class="full" data-v="ScoreTab">Not dan tab</button><button class="full" data-v="Tab">Tab saja</button></div>
   <h3>Latihan</h3><div class="r"><button class="full" id="ramp" aria-pressed="false">Naik 5% tiap ulangan</button></div>
   <div class="r"><button class="full" data-close>Tutup</button></div>
@@ -86,6 +92,56 @@ const save=()=>{try{localStorage.setItem('nada-tab',JSON.stringify(P))}catch(e){
 const msg=(t,bad)=>{$('msg').textContent=t||'';$('msg').hidden=!t;$('msg').className=bad?'bad':''};
 const press=(id,v)=>{$(id).classList.toggle('on',v);$(id).setAttribute('aria-pressed',v)};
 
+// ---------- transpose (mengubah model lagu sebelum ditampilkan) ----------
+const PC=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'],LT={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const CRE=/^([A-G])([#b♯♭]?)((?:maj|min|dim|aug|sus|add|omit|no|alt|m|M|[0-9]|[#b♯♭+°ø()\-,])*)(?:(\/)([A-G])([#b♯♭]?))?$/;
+const up=(l,a,n)=>PC[(((LT[l]+(a==='#'||a==='♯'?1:a?-1:0)+n)%12)+12)%12];
+const chordUp=(t,n)=>{const m=CRE.exec(t);return m?up(m[1],m[2],n)+m[3]+(m[4]?'/'+up(m[5],m[6],n):''):null};
+const textUp=(t,n)=>{const w=t.trim().split(/\s+/),o=w.map(x=>chordUp(x,n));return t.trim()&&o.every(Boolean)?o.join(' '):t};
+// Menaruh nada satu ketukan ke senar: tiap senar satu nada, fret 0 sampai 24, jangkauan jari sekecil mungkin.
+function place(items,S,tune,F){
+  let best=null,bc=1e9;const pick=[],used=new Set;
+  const go=(i,c)=>{if(c>=bc)return;if(i===items.length){const f=pick.map(p=>p.f).filter(f=>f>0),span=f.length?Math.max(...f)-Math.min(...f):0;c+=span*2+Math.max(0,span-4)*10;if(c<bc){bc=c;best=pick.map(p=>({...p}))}return}
+    const it=items[i];for(let s=1;s<=S;s++){if(used.has(s)||(it.only&&it.only!==s))continue;const f=it.p-tune(s);if(f<0||f>F)continue;used.add(s);pick.push({s,f});go(i+1,c+(it.mv?f*.4:Math.abs(s-it.s)*1.5)+(it.near&&it.near!==s?6:0));pick.pop();used.delete(s)}};
+  go(0,0);if(best)best.cost=bc;return best;
+}
+const GL=[69,64,60,55,50,45]; // guitalele A D G C E A, senar 1 ke senar 6
+const toGl=(st,gl)=>gl&&st.isStringed&&!st.isPercussion&&st.tuning.length>=6; // trek bas tidak ikut
+function transpose(score,n,shift0,gl){ // mengembalikan nada yang terpaksa dinaikkan/diturunkan satu oktaf, per trek
+  const moved=score.tracks.map(()=>0);if(!n&&!gl)return moved;
+  for(const t of score.tracks)for(const st of t.staves){if(st.isPercussion)continue;const g=toGl(st,gl),shift=shift0||g;if(!n&&!g)continue;
+    if(st.chords)for(const c of st.chords.values()){c.name=chordUp(c.name.trim(),n)||c.name;if(shift)c.showDiagram=false}
+    const str=st.isStringed,old=st.tuning,cap=st.capo,oS=old.length,from=s=>cap+old[oS-s];
+    if(g){st.stringTuning=new A.model.Tuning('Guitalele',[...GL],false);st.capo=0}
+    const S=st.tuning.length,at=s=>Math.max(1,s-(oS-S)),F=g?18:24; // guitalele umumnya 18 fret
+    for(const bar of st.bars){bar.keySignature=(((bar.keySignature+7*n+6)%12)+12)%12-6;
+      for(const v of bar.voices)for(const b of v.beats){
+        if(b.text)b.text=textUp(b.text,n);
+        for(const x of b.notes){x.accidentalMode=0;if(shift&&str&&x.trillValue>=0)x.trillValue+=n}
+        if(!shift||!str)continue;
+        const L=b.notes.filter(x=>x.isStringed&&!x.isDead),dead=b.notes.filter(x=>x.isStringed&&x.isDead);if(!L.length)continue;
+        const tune=s=>st.capo+st.tuning[S-s];
+        const items=L.map(x=>{const o=x.isTieDestination&&x.tieOrigin,k=x.hammerPullOrigin||x.slideOrigin;return{x,s:at(x.string),p:o?tune(o.string)+o.fret:from(x.string)+x.fret+n,only:o?o.string:0,near:k?k.string:0}});
+        // semua muat di senar asalnya: cukup geser angkanya
+        let out=new Set(items.map(i=>i.s)).size===items.length&&items.every(i=>{const f=i.p-tune(i.s);return f>=0&&f<=F&&(!i.only||i.only===i.s)})?items.map(i=>({s:i.s,f:i.p-tune(i.s)})):place(items,S,tune,F);
+        if(!out){const lo=Math.min(...st.tuning)+st.capo,hi=Math.max(...st.tuning)+st.capo+F;
+          for(const i of items)if(!i.only){const p=i.p;while(i.p<lo)i.p+=12;while(i.p>hi)i.p-=12;if(p!==i.p){i.mv=1;moved[t.index]++}}
+          out=place(items,S,tune,F);
+          // masih bentrok: coba pindahkan satu, lalu dua nada sejauh satu oktaf, ambil posisi termudah
+          const alt=items.filter(i=>!i.only).flatMap(i=>[[i,12],[i,-12]]);
+          const attempt=set=>{const old=set.map(([i])=>[i.p,i.mv]);for(const [i,d] of set){i.p+=d;i.mv=1}const o=place(items,S,tune,F);set.forEach(([i],k)=>{[i.p,i.mv]=old[k]});return o};
+          for(const sets of [()=>alt.map(a=>[a]),()=>alt.flatMap((a,k)=>alt.slice(k+1).filter(b=>b[0]!==a[0]).map(b=>[a,b]))]){if(out)break;let bs=null;for(const set of sets()){const o=attempt(set);if(o&&(!out||o.cost<out.cost)){out=o;bs=set}}if(bs)moved[t.index]+=bs.length}
+          for(let r=0;r<2&&!out;r++)for(const i of items.filter(i=>!i.only).sort((a,b)=>a.p-b.p)){if(i.p+12>hi)continue;i.p+=12;if(!i.mv)moved[t.index]++;i.mv=1;out=place(items,S,tune,F);if(out)break}}
+        if(!out){moved[t.index]+=L.length;out=items.map(i=>({s:i.s,f:Math.min(F,Math.max(0,i.p-tune(i.s)))}))}
+        b.noteStringLookup.clear();items.forEach((i,k)=>{i.x.string=out[k].s;i.x.fret=out[k].f;b.noteStringLookup.set(out[k].s,i.x)});
+        // nada mati (x) mengisi senar yang masih kosong
+        for(const x of dead){x.string=at(x.string);if(b.noteStringLookup.has(x.string)){let z=0;for(let s=1;s<=S&&!z;s++)if(!b.noteStringLookup.has(s))z=s;if(z)x.string=z}b.noteStringLookup.set(x.string,x)}
+      }}}
+  if(shift0||gl)score.stylesheet.globalDisplayChordDiagramsOnTop=score.stylesheet.globalDisplayChordDiagramsInScore=false;
+  return moved;
+}
+window.__tr={transpose,chordUp,textUp};
+
 // ---------- lagu tersimpan (IndexedDB, hanya di HP ini) ----------
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('nada-tab',1);r.onupgradeneeded=()=>r.result.createObjectStore('lagu',{keyPath:'n'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(mode,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('lagu',mode),q=f(t.objectStore('lagu'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}})};
@@ -99,20 +155,42 @@ const api=new A.AlphaTabApi($('at'),{
   display:{scale:P.zoom,staveProfile:P.view,padding:[8,8]},
   player:{playerMode:'EnabledSynthesizer',soundFont:base+'soundfont/sonivox.sf2',scrollElement:$('score'),scrollMode:'Continuous',scrollOffsetY:-8,enableCursor:true,enableUserInteraction:true}
 });
-let ready=false,playing=false,looping=false,first=null,lastTick=0,pending=null,lock,mute=new Set,solo=new Set;
+let ready=false,playing=false,looping=false,first=null,lastTick=0,range=null,lock,mute=new Set,solo=new Set;
 window.__tab=api;
 const fmt=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const btn=()=>{$('play').disabled=!ready;$('play').textContent=!ready?'Memuat':playing?'Jeda':'Putar'};
 const shown=()=>api.tracks[0];
 
 // ---------- buka file ----------
+let cur=null,tr={n:0,s:false},moved=[],trT=0,after=null,drawn=false;
+const parse=(data,name)=>name?A.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(data),api.settings):A.importer.ScoreLoader.loadAlphaTex(DEMO,api.settings);
+const show=(s,i)=>{moved=transpose(s,tr.n,tr.s,!!P.gl);
+  // drum tidak ikut; pada mode geser, trek bersenar sudah berubah lewat angka fretnya
+  api.settings.notation.transpositionPitches=s.tracks.map(t=>t.staves.some(v=>v.isPercussion)||t.staves.some(v=>v.isStringed&&(tr.s||toGl(v,P.gl)))?0:tr.n);
+  drawn=false;api.updateSettings();api.renderScore(s,[i]);trLabel()};
+const retune=()=>{const i=shown().index,tick=api.tickPosition,sel=looping&&range;
+  (P.tr=P.tr||{})[cur.name||'']=[tr.n,tr.s?1:0];if(!tr.n&&!tr.s)delete P.tr[cur.name||''];save();
+  if(playing)api.pause();const lp=looping;clearLoop();ready=false;btn();
+  after=()=>{for(const k of mute)api.changeTrackMute([api.score.tracks[k]],true);for(const k of solo)api.changeTrackSolo([api.score.tracks[k]],true);
+    if(lp){looping=true;press('loop',true);api.isLooping=true;if(sel)mark(...sel)}else api.tickPosition=tick};
+  show(parse(cur.data,cur.name),i);if(!$('sTrk').hidden)tracks()};
+const settle=()=>{if(ready&&drawn&&after){const f=after;after=null;f()}};
+const trLabel=()=>{const v=(tr.n>0?'+':tr.n<0?'−':'')+Math.abs(tr.n);$('trZero').textContent=tr.n?v+' (kembali ke 0)':'0';$('trk').textContent='Trek'+(P.gl?' GL':'')+(tr.n?' '+v:'');
+  $('alat').querySelectorAll('button').forEach(b=>{const on=(b.dataset.v==='1')===!!P.gl;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+  $('trMin').disabled=tr.n<=-12;$('trPlus').disabled=tr.n>=12;$('trMode').querySelectorAll('button').forEach(b=>{const on=(b.dataset.v==='1')===tr.s;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+  const T=api.score&&api.tracks[0],m=T?moved[T.index]:0,g=T&&T.staves.some(v=>toGl(v,P.gl)),lost=m?' '+m+' nada di trek ini tidak muat, jadi dipindah satu oktaf.':'';$('trMode').hidden=!!g;
+  $('trInfo').textContent=g?'Tab untuk guitalele A D G C E A, '+(tr.n?'bunyinya digeser '+v+' semitone.':'bunyinya sama dengan lagu asli.')+lost:!tr.n?'Hitungan semitone. Drum tidak ikut berubah.':tr.s?'Angka fret sudah digeser, mainkan tanpa kapo.'+lost:tr.n>0?'Angka fret sama. Pasang kapo di fret '+tr.n+'.':'Angka fret sama. Turunkan setelan gitar '+(-tr.n)+' semitone.'};
+const setTr=(n,s)=>{if(!cur)return;tr={n:Math.max(-12,Math.min(12,n)),s};moved=[];trLabel();clearTimeout(trT);trT=setTimeout(retune,350)};
+$('trMin').onclick=()=>setTr(tr.n-1,tr.s);$('trPlus').onclick=()=>setTr(tr.n+1,tr.s);$('trZero').onclick=()=>tr.n&&setTr(0,tr.s);
+$('trMode').onclick=e=>{const b=e.target.closest('button');if(b&&(b.dataset.v==='1')!==tr.s)setTr(tr.n,b.dataset.v==='1')};
+$('alat').onclick=e=>{const b=e.target.closest('button');if(!b||!cur||(b.dataset.v==='1')===!!P.gl)return;P.gl=b.dataset.v==='1';save();setTr(tr.n,tr.s)};
 const load=(data,name)=>{
-  if(ready)api.stop();clearLoop();mute=new Set;solo=new Set;pending=name?{name,data}:null;ready=false;btn();msg('Membuka '+(name||'contoh'));
-  try{if(name){const s=A.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(data),api.settings);
-      const str=s.tracks.filter(t=>!t.isPercussion&&t.staves.some(v=>v.isStringed)),t=str.find(t=>t.playbackInfo.program>=24&&t.playbackInfo.program<=31)||str[0]||s.tracks[0];api.renderScore(s,[t.index])}
-    else api.tex(DEMO);
+  if(ready)api.stop();clearLoop();mute=new Set;solo=new Set;after=null;clearTimeout(trT);ready=false;btn();msg('Membuka '+(name||'contoh'));
+  try{const s=parse(data,name),q=(P.tr||{})[name||''];
+      const str=s.tracks.filter(t=>!t.isPercussion&&t.staves.some(v=>v.isStringed)),t=str.find(t=>t.playbackInfo.program>=24&&t.playbackInfo.program<=31)||str[0]||s.tracks[0];
+    cur={data,name};tr=q?{n:q[0],s:!!q[1]}:{n:0,s:false};show(s,t.index);
     if(name){keep(name,data);P.last=name}else delete P.last;save();return true}
-  catch(e){console.error(e);pending=null;msg('File ini tidak bisa dibaca. Pastikan formatnya Guitar Pro (gp3, gp4, gp5, gpx, gp).',true);ready=api.isReadyForPlayback;btn();return false}
+  catch(e){console.error(e);msg('File ini tidak bisa dibaca. Pastikan formatnya Guitar Pro (gp3, gp4, gp5, gpx, gp).',true);ready=api.isReadyForPlayback;btn();return false}
 };
 const close=()=>document.querySelectorAll('.sheet').forEach(s=>s.hidden=true);
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;close();try{load(await f.arrayBuffer(),f.name)}catch(x){msg('File gagal dibuka dari HP.',true)}};
@@ -125,7 +203,8 @@ document.querySelectorAll('.sheet').forEach(s=>s.onclick=e=>{if(e.target===s)clo
 
 // ---------- pemutar ----------
 api.soundFontLoad.on(e=>{if(!ready&&e.total)msg('Memuat suara '+Math.floor(e.loaded/e.total*100)+'%')});
-api.playerReady.on(()=>{ready=true;apply();btn();msg('')});
+api.playerReady.on(()=>{ready=true;apply();btn();msg('');settle()});
+api.postRenderFinished.on(()=>{drawn=true;trLabel();settle()});
 api.scoreLoaded.on(()=>{$('time').textContent='0:00 / 0:00';lastTick=0;$('score').scrollTop=0});
 api.error.on(e=>{console.error(e);msg('Ada bagian yang gagal ditampilkan: '+(e&&e.message||'tidak diketahui'),true)});
 api.playerStateChanged.on(async e=>{playing=e.state===1;btn();
@@ -145,11 +224,11 @@ const speedList=x=>{const a=[...new Set([25,40,50,60,70,80,90,100,110,125,150,..
 speedList();$('speed').value=100;$('speed').onchange=apply;
 
 // ---------- ulang birama ----------
-function clearLoop(){looping=false;first=null;press('loop',false);api.isLooping=false;
+function clearLoop(){looping=false;first=null;range=null;press('loop',false);api.isLooping=false;
   // clearPlaybackRangeHighlight() menyisakan pilihan lama di dalam alphaTab; menandai satu ketukan yang sama menghapusnya
   const b=api.score&&shown()&&beats(shown().staves[0].bars[0])[0];if(b){api.highlightPlaybackRange(b,b);api.applyPlaybackRangeFromHighlight()}api.playbackRange=null}
 const beats=bar=>bar.voices[0].beats;
-const mark=(a,b)=>{const st=shown().staves[0],[x,y]=a<=b?[a,b]:[b,a],B=beats(st.bars[y]),M=api.score.masterBars,at=m=>api.tickCache.getMasterBarStart(m);
+const mark=(a,b)=>{range=[a,b];const st=shown().staves[0],[x,y]=a<=b?[a,b]:[b,a],B=beats(st.bars[y]),M=api.score.masterBars,at=m=>api.tickCache.getMasterBarStart(m);
   api.highlightPlaybackRange(beats(st.bars[x])[0],B[B.length-1]);
   api.playbackRange={startTick:at(M[x]),endTick:at(M[y])+M[y].calculateDuration()-50};api.tickPosition=at(M[x])};
 $('loop').onclick=()=>{if(looping){const p=api.tickPosition;clearLoop();api.tickPosition=p;msg('');return}looping=true;press('loop',true);api.isLooping=true;first=null;msg('Ketuk birama pertama, lalu birama terakhir yang mau diulang.')};
