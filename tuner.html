@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Tuner jariterbang</title>
+<meta name="claude:search" content="Tuner gitar lewat mikrofon untuk HP. Ada preset gitar, guitalele, ukulele, dan bass, mode Los yang membaca nada apa saja, serta menu chord gitar berdiagram jari dengan tombol bunyi. Tampilan gelap dengan aksen kuning. Nama lain: penala gitar, chromatic tuner, chord chart.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#14110f;--card:#211c18;--line:#40372f;--tx:#f4ece2;--mut:#b3a598;--ac:#ffb454;--ok:#63d68a;--bad:#ff7a6b}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,sans-serif}
+main{max-width:460px;margin:0 auto;padding:14px 16px 100px}
+h1{font-size:19px;margin-bottom:10px}h2{font-size:26px;line-height:1.15}
+button,select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 10px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,select:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+button.on{background:var(--ac);border-color:var(--ac);color:#1b1208;font-weight:700}
+button:disabled{opacity:.4}
+select{width:100%}
+[hidden]{display:none!important}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px;text-align:center}
+.mut{color:var(--mut);font-size:14px}
+.row{display:flex;gap:8px;align-items:center;margin-top:10px}.row>button{flex:1}
+.note{font-size:92px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.note sup{font-size:26px;color:var(--mut);font-weight:600}
+.msg{font-weight:700;min-height:24px}
+svg{display:block;width:100%;height:auto}
+.grid{display:grid;gap:6px;margin-top:8px}.grid button{padding:8px 0}
+#strings button{font-weight:700;font-size:18px;position:relative;min-height:52px}
+#strings .done::after{content:"";position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:9px;background:var(--ok);box-shadow:0 0 0 2px var(--bg)}
+.mic{width:100%;margin-top:10px;min-height:52px;font-weight:700}
+.mic.off{background:var(--ac);border-color:var(--ac);color:#1b1208}
+.bar{height:6px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:var(--ok);transform-origin:left;transform:scaleX(0)}
+#err{color:var(--bad);margin-top:8px}
+nav{position:fixed;inset:auto 0 0;background:#1a1613;border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0)}
+nav button,nav button.on{flex:1;max-width:92px;background:none;border:0;border-radius:0;font-size:13px;color:var(--mut);padding:8px 2px 10px}
+nav button.on{color:var(--ac)}
+nav svg{width:24px;height:24px;margin:0 auto 2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.soon{padding:34px 18px}.soon p{margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<h1>Tuner jariterbang</h1>
+
+<section id="s-tuner">
+  <select id="preset" aria-label="Preset setelan"></select>
+  <div class="card">
+    <div class="note" id="tNote"></div>
+    <svg id="gauge" viewBox="0 0 300 150" role="img" aria-label="Jarum ketepatan nada"></svg>
+    <div class="msg" id="tMsg" aria-live="polite"></div>
+    <div class="mut" id="tHz"></div>
+  </div>
+  <div class="grid" id="strings"></div>
+  <div class="row"><button id="auto">Senar otomatis</button><button id="ref">Bunyikan nada</button></div>
+</section>
+
+<section id="s-los" hidden>
+  <p class="mut">Tanpa preset. Petik nada apa saja.</p>
+  <div class="card">
+    <div class="note" id="lNote"></div>
+    <div class="msg" id="lMsg"></div>
+    <div class="mut" id="lHz"></div>
+    <svg id="trace" viewBox="0 0 300 110" role="img" aria-label="Riwayat ketepatan nada"></svg>
+    <p class="mut">Garis putus-putus = pas. Di atasnya terlalu tinggi.</p>
+  </div>
+</section>
+
+<div id="micBox">
+  <button id="mic" class="mic off">Nyalakan mikrofon</button>
+  <div class="bar" id="lvlBox" hidden><i id="lvl"></i></div>
+  <p id="err" role="alert" hidden></p>
+  <div class="row"><button id="aMin" aria-label="Turunkan nada acuan">−</button><span class="mut" style="flex:2;text-align:center">Nada acuan A4 = <b id="a4"></b> Hz</span><button id="aPlus" aria-label="Naikkan nada acuan">+</button></div>
+</div>
+
+<section id="s-chord" hidden>
+  <div class="row" style="margin-top:0" id="inst"><button data-v="0">Gitar</button><button data-v="5">Guitalele</button></div>
+  <div class="grid" id="roots" style="grid-template-columns:repeat(6,1fr)"></div>
+  <div class="grid" id="types" style="grid-template-columns:repeat(5,1fr)"></div>
+  <div class="card">
+    <h2 id="cName"></h2><p class="mut" id="cSub"></p>
+    <svg id="diag" viewBox="0 0 220 232" role="img" style="max-width:250px;margin:6px auto"></svg>
+    <p class="mut">Angka = jari: 1 telunjuk, 2 tengah, 3 manis, 4 kelingking</p>
+    <div class="row"><button id="prev">Sebelumnya</button><span class="mut" id="cVar" style="flex:1"></span><button id="next">Berikutnya</button></div>
+    <button id="strum" class="mic off">Bunyikan chord</button>
+  </div>
+</section>
+
+<section id="s-tab" hidden><div class="card soon"><h2>Latihan tab Guitar Pro</h2><p class="mut">Belum dibangun, menyusul di tahap 2.</p><p>Buka file Guitar Pro, tab berjalan dengan kursor, atur tempo, ulang bagian, metronom.</p></div></section>
+<section id="s-det" hidden><div class="card soon"><h2>Deteksi chord</h2><p class="mut">Belum dibangun, menyusul di tahap 3.</p><p>Mainkan chord, layar menampilkan namanya.</p></div></section>
+</main>
+
+<nav id="nav">
+  <button data-s="tuner"><svg viewBox="0 0 24 24"><path d="M3 18a9 9 0 0 1 18 0M12 18l4-7"/></svg>Tuner</button>
+  <button data-s="los"><svg viewBox="0 0 24 24"><path d="M2 12c2.500-9 5-9 7.500 0s5 9 7.500 0q2-7 5-6"/></svg>Los</button>
+  <button data-s="chord"><svg viewBox="0 0 24 24"><path d="M5 4h14M5 4v16M12 4v16M19 4v16M5 12h14M5 20h14"/><circle cx="12" cy="8" r="1.500"/><circle cx="5" cy="16" r="1.500"/></svg>Chord</button>
+  <button data-s="tab"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h5M14 12h7M3 18h18M10 10l2 4M12 10l-2 4"/></svg>Tab</button>
+  <button data-s="det"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>Deteksi</button>
+</nav>
+
+<script>
+// Bentuk chord dari chords-db, Copyright (c) 2016 David Rubert, lisensi MIT; nadanya diperiksa ulang.
+// Format "fret jari", senar 6 ke senar 1. x = tidak dipetik, a = fret 10, dst.
+const CH=[[["x32010 032010","x35553 012341","xx5558 001114"],["x31013 032014","x35543 013421","8655xx 421100"],["x32310 032410","x35353 013141","xx5556 001112"],["x32000 031000","x35453 013241","xx5557 001114"],["x3134x 021340","x35343 013121","xx5546 002314"],["x30013 030014","x30033 010023","x35533 013411"],["x33011 034011","x35563 012341","88x068 230014"],["x31x12 041023","x3454x 012430","86x87x 310420"],["x3211x 032110","x3655x 014230","87655x 432110"],["x32030 021030","x30030 010030","870080 210030"]],[["x43121 043121","x46664 012341","986669 321114"],["x4212x 042130","x46654 013421","9766x9 321104"],["x4342x 032410","x46464 013141","986667 431112"],["x43111 043111","x46564 013241","xxx668 000113"],["x46454 013121","9b9999 141111","xx6657 002314"],["x46644 013411","96689x 010023","9bbx9b 123014"],["x4412x 034120","x46674 012341","9x6679 230014"],["x42x23 041023","x4565x 012430","97x98x 310420"],["98766x 432110","9xbaa9 104231"],["x43141 032141","x43x44 021034","98x89x 310240"]],[["xx0232 000132","x54232 043121","x57775 012341"],["xx0231 000231","x57765 013421","x8776x 042310"],["xx0212 000213","x5453x 032410","x57575 013141"],["xx0222 000111","x54222 043111","x57675 013241"],["xx0211 000312","x57565 013121","xx7768 002314"],["xx0230 000230","x57755 013411","xx2235 001124"],["xx0233 000123","x50035 030014","x57785 012341"],["xx01x1 000102","x53x34 041023","x5676x 012430"],["xx0332 000231","x5433x 032110","a9877x 432110"],["x54252 032141","x57770 012340","xx097a 000314"]],[["xx1343 001243","x65343 043121","x68886 012341"],["xx1342 001342","x68876 013421","xx4342 003241"],["xx1323 001324","x68686 013141","xx8889 001112"],["xx1333 001333","x65333 043111","x68786 013241"],["xx1322 001423","x68676 013121","xx8879 002314"],["xx1341 001341","x68866 013411","b88abx 311240"],["xx1344 001234","x68896 012341","xx889x 001120"],["xx12x2 001203","x64x45 041023","x6787x 012430"],["x6544x 032110","ba988x 432110","xx5443 004231"],["x65363 032141","x65066 021034","baxabx 310240"]],[["022100 023100","xx2454 001243","x76454 043121"],["022000 023000","022453 011342","x79987 013421"],["020100 020100","x7675x 032410","x79797 013141"],["021100 031200","xx2444 001333","x76444 043111"],["022030 023040","020000 020000","022433 011423"],["xx2452 001341","079977 013411","099900 012300"],["022200 023400","022455 011234","x799a7 012341"],["xx23x3 001203","x75x56 041023","x7898x 012430"],["032110 043120","x7655x 032110","x7a99x 432110"],["022102 023104","x76474 032141","x76x77 021034"]],[["133211 134211","xx3565 001243","x87565 043121"],["133111 134111","xx3564 001342","x8aa98 013421"],["131211 131211","xx3545 001324","x8a8a8 013141"],["xx3210 003210","132211 142311","xx3555 001333"],["131111 131111","xx3544 001423","x8a898 013121"],["133x13 123014","xx3563 001341","x8aa88 013411"],["133311 123411","xx3566 001234","x8aab8 012341"],["xx34x4 001203","x86x67 041023","x89a9x 012430"],["xx3221 004231","x8766x 032110","x8xaa9 010342"],["xx3213 003214","xx3065 001043","x87585 032141"]],[["244322 134211","xx4676 001243","x98676 043121"],["244222 134111","xx4675 001342","xx7675 003241"],["242322 131211","xx4656 001324","x9897x 032410"],["243322 142311","xx4666 001333","x98666 043111"],["242222 131111","xx4655 001423","x9b9a9 013121"],["2xx122 200134","xx4674 001341","x9bb99 013411"],["244422 123411","xx4677 001234","x9bbc9 012341"],["20x21x 200310","xx45x5 001203","x97x78 041023"],["xx4332 004231","xx433x 002110","x9877x 032110"],["21x122 310244","xx4324 003214","x98696 032141"]],[["320003 210003","355433 134211","xx5787 001243"],["310033 210034","355333 134111","xx5786 001342"],["320001 320001","353433 131211","xx5767 001324"],["320002 320001","354433 142311","xx5777 001333"],["353333 131111","xx5766 001423","xa8a8a 021314"],["300033 100023","xx5785 001341","xa778a 031124"],["330013 230014","355533 123411","xx5788 001344"],["31x32x 310420","xx56x6 001203","xa8x89 012430"],["32100x 321000","3x544x 104230","xx544x 002110"],["300203 200103","xa97a7 032141","xa90aa 021034"]],[["43111x 321110","466544 134211","xx6898 001243"],["466444 134111","xx6897 001342","xx9897 003241"],["464544 131211","xx6878 001324","xx1112 001112"],["465544 142311","xx6888 001333","xbac9x 032410"],["464444 131111","xx6877 001423","xb9b9x 021310"],["4xx344 200134","466x46 123014","xx6896 001341"],["466644 123411","xx6899 001234","xx1124 001124"],["42x43x 310420","xx67x7 001203","xb9x9a 041023"],["43211x 432110","4x655x 104230","xx655x 002110"],["43x34x 310240","xx6546 003214","xba8b8 032141"]],[["x02220 001230","x02225 001114","577655 134211"],["x02210 002310","x02555 001444","577555 134111"],["x02020 002030","x02223 001112","575655 131211"],["x02120 002130","x02224 001114","576655 142311"],["x02010 002010","x02213 002314","575555 131111"],["x02200 002300","x02400 001400","xx79a7 001341"],["x02230 001230","x00x30 000010","577755 133411"],["x0121x 001320","xx78x8 001203","xcaxab 041023"],["x03221 004231","54322x 432110","5x7665 104231"],["x02420 001320","xx7657 003214","xcb9c9 032141"]],[["x13331 012341","65333x 431110","688766 134211"],["x13321 013421","688666 134111","xx8666 003111"],["x13131 013141","686766 131211","xx8a9a 001324"],["x13231 013241","687766 142311","xx3335 001114"],["x13121 013121","686666 131111","xx3324 002314"],["x13311 013411","63356x 311240","xx8ab8 001341"],["x13341 012341","688866 133311","xx3346 001124"],["x1232x 012430","64x65x 310420","xx89x9 001203"],["x1433x 014230","65433x 432110","xx8776 004231"],["x10311 010423","xx8768 003214","xx87x8 002103"]],[["x24442 012341","799877 134211","xx4447 001114"],["x24432 013421","799777 134111","xx9bca 001342"],["x21202 021304","x24242 013141","xx4445 001112"],["x24342 013241","798877 142311","xx4446 001114"],["x24232 013121","797777 131111","xx4435 002314"],["x24422 013411","7xx677 200134","xx9bc9 001341"],["x24452 012341","799977 123411","xx4457 001124"],["x20x01 030002","x2343x 012430","75x76x 310420"],["x2100x 021000","7x988x 104230","xx5443 004231"],["x21x22 021034","76x677 310244","xx9879 003214"]]];
+const TY=['mayor','m','7','maj7','m7','sus2','sus4','dim','aug','add9'];
+const N=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'],NB=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+const STD=[40,45,50,55,59,64];
+const P=[['Gitar: Standar (E A D G B E)',STD],['Gitar: Drop D (D A D G B E)',[38,45,50,55,59,64]],['Gitar: Turun ½ nada (E♭ A♭ D♭ G♭ B♭ E♭)',[39,44,49,54,58,63],1],['Gitar: Turun 1 nada (D G C F A D)',[38,43,48,53,57,62]],['Gitar: Drop C (C G C F A D)',[36,43,48,53,57,62]],['Gitar: DADGAD',[38,45,50,55,57,62]],['Gitar: Open G (D G D G B D)',[38,43,50,55,59,62]],['Gitar: Open D (D A D F♯ A D)',[38,45,50,54,57,62]],['Guitalele: A D G C E A',[45,50,55,60,64,69]],['Ukulele: G C E A',[67,60,64,69]],['Bass 4 senar: E A D G',[28,33,38,43]]];
+const $=i=>document.getElementById(i);
+const S={tab:'tuner',pre:0,a4:440,root:0,ty:0,inst:0};
+try{const o=JSON.parse(localStorage.getItem('nada')||'{}');for(const k in S)if(typeof o[k]===typeof S[k])S[k]=o[k]}catch(e){}
+if(!P[S.pre])S.pre=0;if(!CH[S.root]||!CH[S.root][S.ty])S.root=S.ty=0;if(!$('s-'+S.tab))S.tab='tuner';
+const save=()=>{try{localStorage.setItem('nada',JSON.stringify(S))}catch(e){}};
+const hz=m=>S.a4*2**((m-69)/12), midi=f=>69+12*Math.log2(f/S.a4);
+const label=(m,b)=>(b?NB:N)[m%12]+'<sup>'+(Math.floor(m/12)-1)+'</sup>';
+
+// ---------- deteksi nada (YIN) ----------
+// buf: sampel mentah. Hasil: {f, clar} atau null kalau tidak ada nada yang jelas.
+function detect(buf,sr){
+  const n=buf.length>>1,x=new Float32Array(n),W=n>>1;let e=0,mean=0;
+  for(let i=0;i<n;i++){x[i]=(buf[2*i]+buf[2*i+1])/2;mean+=x[i]}
+  mean/=n;for(let i=0;i<n;i++){x[i]-=mean;e+=x[i]*x[i]}
+  if(Math.sqrt(e/n)<.0025)return null;
+  sr/=2;const lo=Math.max(2,Math.floor(sr/1400)),hi=Math.min(W-1,Math.ceil(sr/27)),d=new Float32Array(hi+2);
+  let sum=0;d[0]=1;const raw=new Float32Array(hi+2);
+  for(let t=1;t<=hi+1;t++){let s=0;for(let i=0;i<W;i++){const v=x[i]-x[i+t];s+=v*v}raw[t]=s;sum+=s;d[t]=sum?s*t/sum:1}
+  let t=-1;
+  for(let i=lo;i<=hi;i++)if(d[i]<.15){while(i<hi&&d[i+1]<d[i])i++;t=i;break}
+  if(t<0){let b=lo;for(let i=lo;i<=hi;i++)if(d[i]<d[b])b=i;if(d[b]>.3)return null;t=b}
+  // Pertajam di kelipatan periode supaya nada tinggi tetap teliti.
+  const near=c=>{let b=Math.max(1,Math.round(c)-2);for(let i=b;i<=Math.min(hi,Math.round(c)+2);i++)if(raw[i]<raw[b])b=i;
+    const a=raw[b-1],m=raw[b],z=raw[b+1],q=a-2*m+z;return b+(q>0?Math.max(-.5,Math.min(.5,(a-z)/2/q)):0)};
+  let T=near(t);for(let k=2;k<=8&&T*k<hi-3;k*=2)T=near(T*k)/k;
+  return{f:sr/T,clar:1-d[t]};
+}
+
+// ---------- suara ----------
+let ac,mute=0,playing=[];
+function audio(){ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();return ac}
+function play(notes,gap){
+  const c=audio(),sr=c.sampleRate,L=2.2;playing.forEach(s=>{try{s.stop()}catch(e){}});playing=[];
+  notes.forEach((m,i)=>{
+    const f=hz(m),b=c.createBuffer(1,sr*L,sr),d=b.getChannelData(0);
+    for(let h=1;h<=10&&f*h<sr/2.2;h++){const w=2*Math.PI*f*h/sr,a=Math.sin(h*Math.PI*.22)/h,k=-(1.6+h*.7)/sr;for(let j=0;j<d.length;j++)d[j]+=a*Math.exp(k*j)*Math.sin(w*j)}
+    for(let j=0;j<200;j++)d[j]*=j/200;for(let j=0;j<2000;j++)d[d.length-1-j]*=j/2000;
+    const s=c.createBufferSource(),g=c.createGain();g.gain.value=notes.length>1?.22:.5;s.buffer=b;s.connect(g).connect(c.destination);s.start(c.currentTime+.02+i*gap);playing.push(s)});
+  mute=performance.now()+(L+notes.length*gap+.2)*1000;read=null;hist=[];
+}
+
+// ---------- mikrofon ----------
+let stream,an,src,buf,timer,read=null,hist=[],odd=0,last=0,trace=[],lock;
+function err(t){$('err').textContent=t;$('err').hidden=!t}
+function micOff(){
+  clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());if(src)src.disconnect();stream=src=null;read=null;hist=[];
+  if(lock){lock.release().catch(()=>{});lock=null}
+  $('mic').textContent='Nyalakan mikrofon';$('mic').className='mic off';$('lvlBox').hidden=true;draw();
+}
+async function micOn(){
+  err('');const c=audio();$('mic').disabled=true;
+  try{
+    if(!navigator.mediaDevices)throw{name:'NotAllowedError'};
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    stream.getTracks()[0].onended=micOff;
+    src=c.createMediaStreamSource(stream);an=c.createAnalyser();an.fftSize=8192;buf=new Float32Array(8192);src.connect(an);
+    $('mic').textContent='Matikan mikrofon';$('mic').className='mic';$('lvlBox').hidden=false;trace=[];
+    timer=setInterval(listen,70);draw();
+    try{lock=await navigator.wakeLock.request('screen')}catch(e){}
+  }catch(e){
+    micOff();
+    err(e.name==='NotFoundError'?'Mikrofon tidak ditemukan di perangkat ini.':e.name==='NotAllowedError'?'Mikrofon ditolak. Kalau baru saja memberi izin, tekan tombolnya sekali lagi. Kalau ini di aplikasi Claude, buka tautan halaman ini di Chrome atau Safari.':'Mikrofon gagal dinyalakan ('+e.name+').');
+  }finally{$('mic').disabled=false}
+}
+function listen(){
+  an.getFloatTimeDomainData(buf);let e=0;for(let i=4096;i<8192;i++)e+=buf[i]*buf[i];
+  $('lvl').style.transform='scaleX('+Math.min(1,Math.sqrt(Math.sqrt(e/4096))*1.6)+')';
+  const now=performance.now();
+  if(now>mute){const r=detect(buf,ac.sampleRate);if(r)feed(midi(r.f),now)}
+  if(read!==null&&now-last>1500){read=null;hist=[]}
+  trace.push(read===null||now-last>150?null:(read-Math.round(read))*100);if(trace.length>75)trace.shift();
+  draw();
+}
+function feed(m,now){
+  const med=a=>[...a].sort((x,y)=>x-y)[a.length>>1];
+  if(hist.length&&Math.abs(m-med(hist))>.7){if(++odd<3)return;hist=[]}
+  odd=0;hist.push(m);if(hist.length>7)hist.shift();if(hist.length<2)return;
+  const v=med(hist);read=read===null||Math.abs(v-read)>.7?v:read+(v-read)*.4;last=now;
+}
+
+// ---------- layar tuner ----------
+let sel=0,auto=true,done=new Set,since=0;
+const col=c=>Math.abs(c)<=5?'var(--ok)':'var(--bad)';
+const word=c=>Math.abs(c)<=5?'Pas':c<0?'Kendur, kencangkan':'Terlalu kencang, kendurkan';
+function strings(){
+  const [,s,b]=P[S.pre],e=$('strings');e.style.gridTemplateColumns='repeat('+s.length+',1fr)';
+  e.innerHTML=s.map((m,i)=>`<button data-i="${i}" class="${i===sel?'on ':''}${done.has(i)?'done':''}" aria-label="Senar ${s.length-i}, ${(b?NB:N)[m%12]}">${(b?NB:N)[m%12]}</button>`).join('');
+}
+let ticks='';
+{const pt=(v,r)=>{const a=v/50*1.3;return[150+Math.sin(a)*r,140-Math.cos(a)*r]};
+for(let v=-50;v<=50;v+=5){const[a,b]=pt(v,v%25?116:106),[x,y]=pt(v,128);ticks+=`<line x1="${a}" y1="${b}" x2="${x}" y2="${y}" stroke="${Math.abs(v)<=5?'var(--ok)':'var(--mut)'}" stroke-width="3" stroke-linecap="round"/>`}}
+$('gauge').innerHTML=ticks+'<g id="needle"><line x1="150" y1="140" x2="150" y2="30" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="150" cy="140" r="7" fill="currentColor"/></g>';
+function draw(){
+  if(S.tab==='tuner'){
+    const [,s,b]=P[S.pre];
+    if(read!==null&&auto){let k=sel;s.forEach((m,i)=>{if(Math.abs(read-m)<Math.abs(read-s[k])-.3)k=i});if(k!==sel){sel=k;since=0;strings()}}
+    const m=s[sel],c=read===null?null:Math.round((read-m)*100),g=$('needle');
+    $('tNote').innerHTML=label(m,b);$('tNote').style.color=c!==null&&Math.abs(c)<=5?'var(--ok)':'';
+    g.style.color=c===null?'var(--line)':col(c);g.setAttribute('transform','rotate('+(c===null?-74.5:Math.max(-55,Math.min(55,c))/50*74.5)+' 150 140)');
+    if(c===null){since=0;$('tMsg').style.color='';$('tMsg').textContent=done.size===s.length?'Semua senar sudah pas':stream?'Petik satu senar':'Mikrofon mati';$('tHz').textContent='Target '+hz(m).toFixed(1)+' Hz'}
+    else{$('tMsg').style.color=col(c);$('tMsg').textContent=word(c);$('tHz').textContent=`${hz(read).toFixed(1)} Hz, target ${hz(m).toFixed(1)} Hz (${c>0?'+':''}${c} sen)`;
+      if(Math.abs(c)<=5){since=since||performance.now();if(performance.now()-since>500&&!done.has(sel)){done.add(sel);strings()}}else{since=0;if(Math.abs(c)>12&&Math.abs(c)<150&&done.delete(sel))strings()}}
+  }else if(S.tab==='los'){
+    const c=read===null?null:Math.round((read-Math.round(read))*100);
+    $('lNote').innerHTML=c===null?'–':label(Math.round(read));$('lNote').style.color=c!==null&&Math.abs(c)<=5?'var(--ok)':'';
+    $('lMsg').style.color=c===null?'':col(c);$('lMsg').textContent=c===null?(stream?'Petik satu nada':'Mikrofon mati'):Math.abs(c)<=5?'Pas':c<0?'Terlalu rendah':'Terlalu tinggi';
+    $('lHz').textContent=c===null?'':`${hz(read).toFixed(1)} Hz (${c>0?'+':''}${c} sen)`;
+    let p='',pen=0;trace.forEach((v,i)=>{if(v===null){pen=0;return}p+=(pen?'L':'M')+(i*4).toFixed(0)+' '+(55-v).toFixed(1);pen=1});
+    $('trace').innerHTML='<path d="M0 55H300" stroke="var(--ok)" stroke-dasharray="4 5"/><path d="'+p+'" fill="none" stroke="var(--ac)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+  }
+}
+const fresh=()=>{done.clear();sel=0;since=0;strings();draw()};
+const setAuto=v=>{auto=v;$('auto').classList.toggle('on',v);$('auto').setAttribute('aria-pressed',v)};
+const setA=d=>{S.a4=Math.min(450,Math.max(430,S.a4+d));$('a4').textContent=S.a4;read=null;hist=[];done.clear();save();strings();draw()};
+$('preset').innerHTML=P.map((p,i)=>`<option value="${i}">${p[0]}</option>`).join('');$('preset').value=S.pre;
+$('preset').onchange=e=>{S.pre=+e.target.value;save();setAuto(true);fresh()};
+$('strings').onclick=e=>{const b=e.target.closest('button');if(!b)return;sel=+b.dataset.i;setAuto(false);strings();draw()};
+$('auto').onclick=()=>setAuto(!auto);
+$('ref').onclick=()=>{play([P[S.pre][1][sel]],0);draw()};
+$('aMin').onclick=()=>setA(-1);$('aPlus').onclick=()=>setA(1);
+$('mic').onclick=()=>stream?micOff():micOn();
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)micOff()});
+
+// ---------- layar chord ----------
+let vr=0;
+const frets=s=>[...s.split(' ')[0]].map(c=>c==='x'?-1:parseInt(c,36));
+function chord(){
+  const btn=(a,cur)=>a.map((n,i)=>`<button data-v="${i}" class="${i===cur?'on':''}">${n}</button>`).join('');
+  $('roots').innerHTML=btn(N,S.root);$('types').innerHTML=btn(TY,S.ty);
+  $('inst').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v===S.inst));
+  const v=CH[S.root][S.ty],s=v[vr],f=frets(s),g=[...(s.split(' ')[1]||'')],suf=S.ty?TY[S.ty]:'';
+  $('cName').textContent=N[S.root]+suf;$('cSub').textContent=S.inst?'Bentuk ini di guitalele berbunyi '+N[(S.root+5)%12]+suf:'Setelan standar';
+  $('cVar').textContent=(vr+1)+' dari '+v.length;$('prev').disabled=$('next').disabled=v.length<2;
+  const pos=f.filter(x=>x>0),mx=Math.max(...pos),base=mx<=5?1:Math.min(...pos),X=i=>40+i*30,Y=k=>32+k*37;let h='';
+  for(let i=0;i<6;i++)h+=`<path d="M${X(i)} ${Y(0)}V${Y(5)}" stroke="var(--mut)" stroke-width="${2.6-i*.3}"/>`;
+  for(let k=0;k<6;k++)h+=`<path d="M${X(0)} ${Y(k)}H${X(5)}" stroke="var(--mut)" stroke-width="${!k&&base===1?6:1.5}"/>`;
+  if(base>1)h+=`<text x="30" y="${Y(0)+24}" text-anchor="end" fill="var(--tx)" font-size="14">${base}</text>`;
+  for(const d of '1234'){const at=g.map((x,i)=>x===d&&f[i]>0?i:-1).filter(i=>i>=0);if(at.length>1&&at.every(i=>f[i]===f[at[0]])){const y=Y(f[at[0]]-base)+18.5;h+=`<path d="M${X(at[0])} ${y}H${X(at[at.length-1])}" stroke="var(--ac)" stroke-width="22" stroke-linecap="round"/>`}}
+  f.forEach((q,i)=>{const y=Y(q-base)+18.5;h+=q>0?`<circle cx="${X(i)}" cy="${y}" r="12" fill="var(--ac)"/><text x="${X(i)}" y="${y+5}" text-anchor="middle" fill="#1b1208" font-size="14" font-weight="700">${g[i]>0?g[i]:''}</text>`:`<text x="${X(i)}" y="20" text-anchor="middle" fill="var(--tx)" font-size="16">${q<0?'×':'○'}</text>`});
+  $('diag').innerHTML=h;$('diag').setAttribute('aria-label','Diagram '+N[S.root]+suf+', fret '+f.map(x=>x<0?'x':x).join(' '));
+}
+const pick=(id,k)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[k]=+b.dataset.v;if(k!=='inst')vr=0;save();chord()};
+pick('roots','root');pick('types','ty');pick('inst','inst');
+const step=d=>{const n=CH[S.root][S.ty].length;vr=(vr+d+n)%n;chord()};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('strum').onclick=()=>play(frets(CH[S.root][S.ty][vr]).map((q,i)=>q<0?null:STD[i]+q+S.inst).filter(m=>m!==null),.045);
+
+// ---------- navigasi ----------
+function go(t){
+  S.tab=t;save();document.querySelectorAll('section').forEach(x=>x.hidden=x.id!=='s-'+t);
+  $('nav').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.s===t);b.setAttribute('aria-current',b.dataset.s===t?'page':'false')});
+  const m=t==='tuner'||t==='los';$('micBox').hidden=!m;if(!m&&stream)micOff();draw();scrollTo(0,0);
+}
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.s)};
+$('a4').textContent=S.a4;setAuto(true);strings();chord();go(S.tab);
+</script>
+</body>
+</html>
