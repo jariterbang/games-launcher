@@ -1054,7 +1054,51 @@ const SAMPLE_DEFS = [
   { name: 'Kentrung Santai', seed: 37, bpm: 84, root: 62, scale: MAJOR, form: 'AABAABA', progA: [0, 3, 4, 0], progB: [5, 3, 4, 4], bassPat: [[0, 1.5, 0], [2, 1, 0], [3, 1, 1]], melProg: 24, chdProg: 0, swing: .14, rhy: [0, 2, 1, 2, 4] }
 ];
 let _sampleCache = null;
-function sampleSongs() { if (!_sampleCache) _sampleCache = SAMPLE_DEFS.map(compose); return _sampleCache; }
+function sampleSongs() { if (!_sampleCache) _sampleCache = SAMPLE_DEFS.map(compose).concat(NOT_DEFS.map(composeNot)); return _sampleCache; }
+
+// ---------- tembang bernot angka (1 = do) ----------
+// token: 1..7, ' = oktaf atas, , = oktaf bawah, _ = setengah ketuk, . = perpanjang 1 ketuk, 0 = diam, | = batas birama (4 ketuk)
+// prog: akor per birama (0 = do, 3 = fa, 4 = sol, 5 = la). Menambah lagu = menambah satu entri NOT_DEFS.
+const NOT_DEFS = [
+  { name: 'Gundul-Gundul Pacul', artist: 'Tembang Dolanan', bpm: 100, root: 60, repeat: 3,
+    not: "1 3 1 3 | 4 5 5 . | 7_ 1'_ 7_ 1'_ 7 5 | 1 3 1 3 | 4 5 5 . | 7_ 1'_ 7_ 1'_ 7 5 | 1_ 3_ 5 4_ 4_ 5_ 4_ | 3_ 1_ 4_ 3_ 1 . | 1_ 3_ 5 4_ 4_ 5_ 4_ | 3_ 1_ 4_ 3_ 1 .",
+    prog: [0, 0, 4, 0, 0, 4, 0, 0, 0, 0] }
+];
+function parseNot(str) {
+  const out = []; let beat = 0, last = null;
+  for (const tk of str.trim().split(/\s+/)) {
+    if (tk === '|') continue;
+    if (tk === '.') { if (last) last.dur += 1; beat += 1; continue; }
+    const m = tk.match(/^([0-7])([',]?)(_?)$/); if (!m) throw new Error('not salah: ' + tk);
+    const dur = m[3] ? 0.5 : 1;
+    last = m[1] === '0' ? null : { beat, dur, semi: MAJOR[m[1] - 1] + (m[2] === "'" ? 12 : m[2] === ',' ? -12 : 0) };
+    if (last) out.push(last);
+    beat += dur;
+  }
+  return { notes: out, beats: beat };
+}
+function composeNot(def) {
+  const ppq = 480, spb = 60 / def.bpm, mel = parseNot(def.not), bars = Math.ceil(mel.beats / 4);
+  const T = { mel: [], bass: [], chd: [], drm: [] };
+  const add = (arr, beat, dur, p, v) => arr.push({ t: beat * spb, d: Math.max(0.06, dur * spb * 0.92), p, v, tick: Math.round(beat * ppq) });
+  const deg = d => def.root + MAJOR[d % 7] + 12 * Math.floor(d / 7);
+  for (let r = 0; r < def.repeat; r++) {
+    const off = (r * bars + 1) * 4;   // satu birama hitungan awal
+    mel.notes.forEach(n => add(T.mel, off + n.beat, n.dur, def.root + n.semi, 92));
+    for (let b = 0; b < bars; b++) {
+      const c = def.prog[b % def.prog.length], at = off + b * 4;
+      add(T.bass, at, 1.5, deg(c) - 24, 96); add(T.bass, at + 2, 1.5, deg(c + 4) - 24, 92);
+      [0, 2].forEach(pos => [0, 2, 4].forEach(k => add(T.chd, at + pos, 2, deg(c + k) - 12, pos ? 56 : 68)));
+      add(T.drm, at, .25, 36, 108); add(T.drm, at + 2, .25, 36, 98); add(T.drm, at + 1, .25, 38, 100); add(T.drm, at + 3, .25, 38, 104);
+      for (let x = 0; x < 4; x += .5) add(T.drm, at + x, .1, 42, x % 1 ? 56 : 80);
+    }
+  }
+  for (let x = 0; x < 4; x++) add(T.drm, x, .1, 42, 90);
+  const mk = (id, name, notes, ch, prog, drum) => analyzeTrack({ id, name, ch, drum, prog, family: drum ? 'Drum' : GM_FAM[prog >> 3], notes });
+  const tracks = [mk(0, 'Melodi', T.mel, 0, 73, false), mk(1, 'Bass', T.bass, 1, 33, false), mk(2, 'Akor', T.chd, 2, 0, false), mk(3, 'Drum', T.drm, 9, 0, true)];
+  let dur = 0; tracks.forEach(t => t.notes.forEach(n => { dur = Math.max(dur, n.t + n.d); }));
+  return { name: def.name, artist: def.artist, bpm: def.bpm, ppq, dur, tracks, timeSig: [4, 4], builtin: true };
+}
 
 // ---------- impor lagu chart (Guitar Hero / Clone Hero): zip, notes.mid, notes.chart, audio ----------
 const BANDS = { easy: 60, medium: 72, hard: 84, expert: 96 };
@@ -2549,7 +2593,7 @@ function songRow(s, i) {
   b.setAttribute('aria-pressed', i === sel.song ? 'true' : 'false');
   const n = document.createElement('b'); n.textContent = (META.fav[s.name] ? '\u2665 ' : '') + s.name;
   const m = document.createElement('span'); const bs = bestOfSong(s.name, sel.diff);
-  m.textContent = (s.artist ? s.artist + ' | ' : '') + s.bpm + ' BPM | ' + fmtTime(s.dur) + (s.imported ? ' | chart asli' + (s.hasAudio ? ' + audio' : '') : s.builtin ? ' | contoh' : ' | file Anda') + (bs ? ' | Rekor ' + DIFFS[sel.diff].name + ' ' + bs.toLocaleString('id-ID') : '');
+  m.textContent = (s.artist ? s.artist + ' | ' : '') + s.bpm + ' BPM | ' + fmtTime(s.dur) + (s.imported ? ' | chart asli' + (s.hasAudio ? ' + audio' : '') : s.builtin ? (s.artist ? '' : ' | contoh') : ' | file Anda') + (bs ? ' | Rekor ' + DIFFS[sel.diff].name + ' ' + bs.toLocaleString('id-ID') : '');
   b.append(n, m);
   b.addEventListener('click', () => { sel.song = i; sel.track = bestTrack(s); renderSongs(); renderDetail(); });
   return b;
