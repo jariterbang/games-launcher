@@ -1869,6 +1869,41 @@ const panggung = (() => {
     g.restore(); g.globalAlpha = 1;
   }
 
+  // bentuk not dari toko dibuat timbul sebagai badan not; bentuk bulat bawaan memakai puck
+  const art3 = {};
+  function shapeArt(key, col) {
+    const sp = cosmSprite(key, col); if (!sp.ok) return null;
+    let a = art3[key + col]; if (a) return a;
+    const mk = () => { const c = document.createElement('canvas'); c.width = c.height = 128; return c; };
+    const tint = color => { const c = mk(), q = c.getContext('2d'); q.drawImage(sp.im, 8, 8, 112, 112); q.globalCompositeOperation = 'source-in'; q.fillStyle = color; q.fillRect(0, 0, 128, 128); return c; };
+    const white = tint('#ffffff'), side = tint(dark(col, 0.5)), face = mk(), q = face.getContext('2d');
+    for (let i = 0; i < 12; i++) { const t = i * Math.PI / 6; q.drawImage(white, Math.cos(t) * 4.5, Math.sin(t) * 4.5); }
+    q.drawImage(sp.im, 8, 8, 112, 112);
+    const sh = mk(), z = sh.getContext('2d'); z.drawImage(face, 0, 0); z.globalCompositeOperation = 'source-atop';
+    const gr = z.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,.35)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.25)'); z.fillStyle = gr; z.fillRect(0, 0, 128, 128);
+    return (art3[key + col] = { face: sh, side });
+  }
+  // tanda star power: dua kilau putih berkedip
+  function twinkle(x, y, r) {
+    const t = performance.now() / 140;
+    [[-0.95, -0.55, 0], [0.95, 0.05, 2.2]].forEach(([dx, dy, ph]) => {
+      const R = r * (0.3 + 0.14 * Math.sin(t + ph)), cx = x + dx * r, cy = y + dy * r;
+      g.fillStyle = '#fff'; g.beginPath();
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? R * 0.22 : R; g.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); }
+      g.closePath(); g.fill();
+    });
+  }
+  function noteDraw(x, y, r, col, s, star) {
+    const key = COSM.shapeKey, a = key !== 'c' ? shapeArt(key, col) : null;
+    if (!a) { puck(x, y, r, col, s, star); return; }   // bulat, atau gambar bentuk belum termuat
+    const w = r * 2.8, hh = w * 0.72, th = r * 0.34;
+    g.fillStyle = 'rgba(0,0,0,.45)'; oval(x, y + th, r * 1.1, r * 0.5); g.fill();
+    glow(col, x, y + th * 0.4, r * 2, r * 1.2, 0.75);
+    for (let k = 3; k >= 1; k--) g.drawImage(a.side, x - w / 2, y - hh / 2 - th * 0.6 + th * k / 3, w, hh);
+    g.drawImage(a.face, x - w / 2, y - hh / 2 - th * 0.6, w, hh);
+    if (star) twinkle(x, y - th * 0.6, r);
+  }
+
   function newEvent(e, T) {
     const t = performance.now();
     for (const l of e.lanes) {
@@ -1882,9 +1917,7 @@ const panggung = (() => {
       }
       if (held) continue;   // saat ditahan, kepala not menyatu dengan tombol fret
       g.globalAlpha = e.state === -1 ? 0.4 : Math.min(1, (1 - dh) * 6);
-      puck(x, y, r, col, s, !!e.star);
-      let sp;
-      if (!e.star && COSM.shapeKey !== 'c' && (sp = cosmSprite(COSM.shapeKey, col)).ok) { const w = r * 1.5; g.drawImage(sp.im, x - w / 2, y - r * 0.29 - w * 0.36, w, w * 0.72); }
+      noteDraw(x, y, r, col, s, !!e.star);
       g.globalAlpha = 1;
     }
   }
