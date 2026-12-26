@@ -132,6 +132,7 @@ body.ui #fsBtn,body.ui #wdBtn,body.ui #stBtn{display:none}
   <div id="toast"></div>
   <div class="panel" id="quiz"><h3 id="qh"></h3><div id="qtw" style="display:none;height:calc(var(--s)*3px);background:#2B2B63;border-radius:calc(var(--s)*2px);overflow:hidden"><div id="qtb" style="height:100%;width:100%;background:#5FD0F0"></div></div><div class="q" id="qq"></div><div class="opts" id="qo"></div><div class="fb" id="qf"></div></div>
   <div id="title">
+    <a class="pulang" href="./" aria-label="Kembali ke launcher" title="Launcher"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></a>
     <h1>Petualang Aksara</h1>
     <p>Bab 1 · Telur dari Dunia Lain</p>
     <div id="slotsBox" style="display:flex;flex-direction:column;gap:calc(var(--s)*3px)"></div>
@@ -169,7 +170,7 @@ body.ui #fsBtn,body.ui #wdBtn,body.ui #stBtn{display:none}
 <div class="pad" id="bA" data-k="act">Bicara</div>
 <div class="pad off" id="bS" data-k="spell">✦ Sihir</div>
 <div class="pad" id="bJ" data-k="jump">Lompat</div>
-<div id="rot">Putar HP Anda ke posisi mendatar (lanskap) untuk bermain.</div>
+<div id="rot"><a class="pulang" href="./" aria-label="Kembali ke launcher" title="Launcher"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></a>Putar HP Anda ke posisi mendatar (lanskap) untuk bermain.</div>
 
 <script>
 'use strict';
@@ -4050,5 +4051,6 @@ loadDB();state=defState();applyLook();showTitle();refreshHud();
 requestAnimationFrame(ts=>{last=ts;requestAnimationFrame(frame)});
 window.__g={AU,sfx,setMusic,runPz,dbg,pzOpen,pzTier,faint,openStatus,addStat,maxHp,qTime,needFor,db:()=>db,openMenu,openWardrobe,openShop,owned,SHOP,encodeSave,decodeSave,toTitle,P,cam,keys,get state(){return state},step,draw,get talk(){return talk},loadScene,startNew,advance,pickQ,get things(){return things},get S(){return S},lvOf,inPit,standY,castSpell,giveStone,openSpell,pickRiddles,buildRiddle,SPELLS,HUTAN,POHON,get cut(){return cut},setCut(v){cut=v},startCont,runCut,CUT,applyLook,castSpell,SPFX,B4,B5,usePenjaga,finalWin,showEnd5,loadScene,SCN,startHatch,fjUpdate,stepPadang,glideTo,B3,gearN,useTikus,useMora,usePohonMentari,openMoraShop,FJH,things_(){return things}};
 </script>
+<style>.pulang{display:flex;align-items:center;justify-content:center;width:44px;height:42px;flex:none;box-sizing:border-box;border-radius:11px;color:#fff;background:rgba(12,10,28,.72);border:1.5px solid rgba(255,255,255,.45);-webkit-tap-highlight-color:transparent}.pulang svg{width:24px;height:24px;margin:0;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.pulang{position:fixed;left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));z-index:5;pointer-events:auto}</style>
 </body>
 </html>

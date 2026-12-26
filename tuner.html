@@ -39,11 +39,12 @@ nav svg{width:24px;height:24px;margin:0 auto 2px;fill:none;stroke:currentColor;s
 .tag{border:1px solid var(--ac);color:var(--ac);border-radius:99px;padding:1px 8px;font-size:13px}
 #dNote{background:none;border:0;width:100%;font-size:80px;font-weight:800;padding:0;opacity:1}
 #dHist{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;min-height:44px}#dHist button{font-weight:700;min-width:52px}
+#pulang{display:flex;align-items:center;justify-content:center;width:44px;height:42px;flex:none;box-sizing:border-box;border-radius:11px;color:#fff;background:rgba(12,10,28,.72);border:1.5px solid rgba(255,255,255,.45);-webkit-tap-highlight-color:transparent}#pulang svg{width:24px;height:24px;margin:0;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.judul{display:flex;align-items:center;justify-content:space-between;gap:10px}
 </style>
 </head>
 <body>
 <main>
-<h1>Tuner jariterbang</h1>
+<div class="judul"><h1>Tuner jariterbang</h1><a id="pulang" href="./" aria-label="Kembali ke launcher" title="Launcher"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></a></div>
 
 <section id="s-tuner">
   <select id="preset" aria-label="Preset setelan"></select>

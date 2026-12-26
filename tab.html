@@ -34,12 +34,13 @@ header svg{width:18px;height:18px;display:block;margin:auto;fill:none;stroke:cur
 .sheet .r .big{flex:1 1 0;text-align:left;overflow:hidden;text-overflow:ellipsis}
 .sheet .r .full{flex:1}
 .sheet h3{font-size:14px;margin-top:16px}
+#pulang{display:flex;align-items:center;justify-content:center;width:44px;height:42px;flex:none;box-sizing:border-box;border-radius:11px;color:#fff;background:rgba(12,10,28,.72);border:1.5px solid rgba(255,255,255,.45);-webkit-tap-highlight-color:transparent}#pulang svg{width:24px;height:24px;margin:0;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}#pulang{width:40px}header #pulang svg{width:22px;height:22px}@media (max-width:520px){header .row:first-child{gap:4px}header .row:first-child button{padding-left:7px;padding-right:7px;min-width:0}header #home,header #back{flex:0 0 38px}header #play{flex:1 1 58px}header #time{font-size:11px}}
 </style>
 </head>
 <body>
 <header>
   <div class="row">
-    <button id="home" aria-label="Kembali ke tuner"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <a id="pulang" href="./" aria-label="Kembali ke launcher" title="Launcher"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></a><button id="home" aria-label="Kembali ke tuner"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <button id="back" aria-label="Ke awal"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5l-9 7 9 7z"/></svg></button>
     <button id="play" disabled>Memuat</button><span id="time">0:00 / 0:00</span>
     <button id="open">Buka</button><button id="trk">Trek</button>
